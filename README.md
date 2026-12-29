@@ -1,1 +1,80 @@
-# MPC-AU-Bridge
+# AU Bridge (beta)
+
+Play **Audio Unit instruments hosted on a Mac** from an **Akai MPC** (Live III tested). A small Mac app hosts the AU; an MPC plugin sends it MIDI and knob changes over the network and plays back the audio that returns. Version 0.3.1 beta.
+
+French version: [LISEZ-MOI.md](LISEZ-MOI.md)
+
+> **BETA SOFTWARE. Use at your own risk.** Read "Risks" and "Limits" before installing anything. Back up your MPC first.
+
+## How it works
+
+- The plugin is the clock. Each audio block is cut into chunks of at most 128 frames; each chunk is one UDP request (MIDI, knob changes, tempo). The Mac renders and answers with stereo float audio.
+- The plugin plays back what came back "Buffer" ms earlier (6 to 192 ms). The buffer is the latency you accept: the lower, the more sensitive to network jitter.
+- The Mac app announces itself with a UDP beacon (port 47601); control and audio use port 47600. If discovery fails, put the Mac's IP address in `Content/bridge-host.txt` inside the plugin folder.
+- Presets, favourites (stars), search and sort are available on the MPC screen; the Mac app has the same list and can also load an instrument on the MPC.
+
+## Requirements
+
+- MPC with **External Plugin Support** enabled (MPC OS 3.10.1 or later; see the [Akai MPC Plugin SDK](https://github.com/inmusic-software/mpc-plugin-builder-sdk)). Tested only on an **MPC Live III, MPC OS 3.11**. Not tested on any other MPC (XL, One, Gen1 ...).
+- A Mac with Apple silicon. Tested only on an arm64 Mac. Audio Unit **instruments** only (no effects, no VST3).
+- A network between both. **Wi-Fi works but needs a large buffer (64 ms or more in our tests, crackles at 32 to 48 ms).** A **USB-C cable** gives a network link with a few ms latency (buffer 6 ms worked in our tests), but it needs the add-in below.
+
+## USB network add-in (needed for low latency)
+
+The MPC does not expose a network interface on its USB-C port by default. `usbnet/` contains a small add-in that creates one (NCM function on the MPC's USB gadget, address 169.254.7.100/16 on `usb0`).
+
+- It is an `LD_PRELOAD` library (`usbnet.so`) loaded by the MPC application; it only acts inside `/usr/bin/MPC` and starts `usbnet.sh` 25 s after boot.
+- It needs an **add-in loader that preloads `*.so` files from `/data/mpc-addins/<name>/`** (we used the "Addin Restore" tool, which does this at each boot and restarts the MPC once). Without such a loader the add-in does nothing.
+- Install (by SSH, root, no password on the MPC in our setup): copy `usbnet.so` and `usbnet.sh` to `/data/mpc-addins/usbnet/`. Disable: create the file `/data/mpc-addins/usbnet/DISABLE`. Remove: delete the folder. Log: `/tmp/usbnet.log`.
+- Build from source (no libc): `clang --target=aarch64-linux-gnu -ffreestanding -nostdlib -fuse-ld=lld -shared -fPIC -o usbnet.so usbnet.c`.
+- The Mac then shows a "MPC" network interface with a 169.254.x.x address: no setting needed. The plugin switches from Wi-Fi to USB by itself when it sees the wired Mac.
+- Tested only on a Live III. The USB controller name (`fc000000.usb`) and the gadget name (`standalone`) are hardware-specific; on other models the script may fail.
+
+## Install the plugin on the MPC
+
+1. Unzip `releases/0.3.1-beta/AU-Bridge-0.3.1-beta-mpc.zip`.
+2. Copy the folder `Rafi - VST - AU Bridge` into `VST2 Plugins` on the MPC's storage, **with the plugin unloaded** (never replace the files of a loaded plugin).
+3. Restart the MPC or refresh the plugin list, add "AU Bridge" on an instrument track.
+4. To rebuild instead, see "Build".
+
+## Install the Mac app
+
+The app is **not notarized and only ad-hoc signed**: macOS Gatekeeper blocks a downloaded copy.
+
+- Easiest: build it yourself (below); a locally built app opens normally.
+- For a downloaded copy: `xattr -dr com.apple.quarantine "AU Bridge.app"`, then right-click, Open. Allow incoming connections and Local Network access when asked.
+- It scans the Audio Units of the Mac at launch. It keeps state in `~/Library/Application Support/AU Bridge/`.
+
+Build (Xcode command line tools needed): `cd mac && ./build.sh` then `open "AU Bridge.app"`.
+
+## Build the plugin
+
+You need the [MPC Plugin SDK](https://github.com/inmusic-software/mpc-plugin-builder-sdk) and Python 3.
+
+1. Create a plugin project named "AU Bridge" in the SDK's `plugins/` folder; copy `plugin/src/*`, `plugin/plugin.json`, `plugin/Content/` into it.
+2. Apply `patches/sdk-dynamic-param-names.patch` to the SDK (`git apply`): it adds an optional virtual `dynamicName()` to the framework. **The plugin does not build without it.**
+3. Build once with the environment variable `AUBRIDGE_STATIC_NAMES=1`, target `native`, to produce `params.json`; then run `plugin/tools/make_skin.py <skins folder> <params.json>`; then build with `--target all` **without** that variable and package with the SDK tools. Never set `AUBRIDGE_STATIC_NAMES` on the MPC.
+4. `tests/bench.py` runs the plugin on a PC against `aubridge-cli` (built from `mac/main_cli.cpp` with a built-in test synth).
+
+## Risks
+
+- **Beta, short test history.** Tested on one Live III and one Mac, a few hours in total. Expect bugs.
+- **The add-in changes the MPC's USB configuration at runtime** and runs a script as root. Do not install it if you are not comfortable with SSH and with removing it by hand. Keep the `DISABLE` file option in mind if the MPC behaves strangely at boot.
+- A plugin running inside the MPC application can crash it and lose unsaved work. Save your project.
+- Replacing files of a plugin that is loaded can crash the MPC. Unload first. Back up the MPC before any manual change (an unrelated exFAT corruption happened on our test unit; its cause was not established).
+- Some Audio Units crashed the Mac app during development (Kontakt, GForce Matrix12, JUCE-based units when changing instrument); mitigations are in place and no crash has been reported since, but this is not a guarantee.
+- The Mac app takes input from the local network on ports 47600 and 47601 (TCP and UDP) without authentication. **Use it only on a network you trust.**
+- Each Audio Unit has its own license; some need their own authorization on the Mac.
+
+## Limits and known issues
+
+- **The data wheel only edits the lists after you touch the SELECT box.** Our attempts to give the wheel focus automatically (as other plugins do) failed; the cause is unknown.
+- Latency is the Buffer setting (6 to 192 ms) plus the network: this is not a replacement for a local instrument when playing live.
+- The plugin does not declare its latency to the MPC: recordings made from it are not delay-compensated.
+- No effects, no VST3, one instrument per plugin instance.
+- Audio is stereo, 44.1 or 48 kHz as set by the MPC.
+- On-screen text is in English.
+
+## License
+
+GPL-3.0-or-later (see `LICENSE`). Provided without warranty.

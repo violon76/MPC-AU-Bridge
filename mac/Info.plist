@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>AU Bridge</string>
+  <key>CFBundleDisplayName</key><string>AU Bridge</string>
+  <key>CFBundleIdentifier</key><string>io.github.aubridge</string>
+  <key>CFBundleIconFile</key><string>AUBridge</string>
+  <key>CFBundleExecutable</key><string>AU Bridge</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>0.3.1</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSMinimumSystemVersion</key><string>10.15</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSPrincipalClass</key><string>NSApplication</string>
+  <key>NSLocalNetworkUsageDescription</key><string>AU Bridge talks to your MPC on the local network.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Some audio units ask for audio input access when they start.</string>
+</dict></plist>

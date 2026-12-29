@@ -1,0 +1,18 @@
+{
+  "name": "AU Bridge",
+  "manufacturer": "Rafi",
+  "version": "0.3.1",
+  "sdk-version": "1.2",
+  "format": "vst2",
+  "kind": "instrument",
+  "uid": "AuBr",
+  "numInputs": 0,
+  "numOutputs": 2,
+  "category": "Synth",
+  "file32": "VST/au-bridge-arm32.so",
+  "file64": "VST/au-bridge-arm64.so",
+  "description": "AU Bridge: plays an Audio Unit instrument hosted by the AU Bridge Mac app over Wi-Fi. Prototype.",
+  "author": "Rafi",
+  "url": "",
+  "license": "GPL-3.0-or-later"
+}

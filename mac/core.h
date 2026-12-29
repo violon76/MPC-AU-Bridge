@@ -1,0 +1,109 @@
+// AU Bridge, Mac side: portable network core (builds on macOS and Linux). The audio unit hosting itself is behind IBackend
+// (au_backend.mm on the Mac, builtin_synth.h for the network test and the Linux test bench).
+#pragma once
+#include "../proto/bridge_proto.h"
+#include <atomic>
+#include <condition_variable>
+#include <functional>
+#include <memory>
+#include <mutex>
+#include <set>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace bridge {
+
+struct AuInfo { std::string id, name, maker; };
+
+class IBackend
+{
+public:
+    virtual ~IBackend() {}
+    virtual std::string name() = 0;
+    virtual bool prepare(double sampleRate, std::string& err) = 0;
+    // frames <= kMaxChunk. MIDI is scheduled for the next render() call (offset = frame inside it).
+    virtual void midi(uint8_t b0, uint8_t b1, uint8_t b2, int offset) = 0;
+    virtual void render(float* left, float* right, int frames, uint64_t sampleTime, double tempo) = 0;
+    virtual std::vector<ParamMeta> params() = 0;                 // at most kMaxSlots, in slot order
+    virtual void setParam(int slot, float auValue) = 0;
+    virtual float getParam(int slot) = 0;
+    virtual std::vector<std::string> presets() = 0;
+    virtual int  currentPreset() { return -1; }
+    virtual bool selectPreset(int index) = 0;
+    virtual bool saveState(const std::string& path) { (void)path; return false; }
+    virtual bool loadState(const std::string& path) { (void)path; return false; }
+    virtual void showUI() {}
+    virtual void closeUI() {}
+};
+
+class IHost
+{
+public:
+    virtual ~IHost() {}
+    virtual std::vector<AuInfo> listAUs() = 0;
+    virtual std::unique_ptr<IBackend> create(const std::string& id, std::string& err) = 0;   // may block for seconds
+};
+
+struct SlotInfo
+{
+    uint32_t session = 0; std::string peer, au, auId, status; uint64_t chunks = 0, gaps = 0, late = 0; double avgRenderUs = 0, maxRenderUs = 0, load = 0;
+    double sampleRate = 0;
+};
+
+struct ServerOptions
+{
+    std::string hostName = "Mac";
+    std::string stateDir;           // where <token>.plist states are kept
+    bool loopbackBeacon = false;    // also announce on 127.0.0.1 (tests)
+    int  simDelayMs = 0, simJitterMs = 0; double simLoss = 0, simLossIn = 0;   // network impairment: responses / requests (test bench only)
+    uint16_t port = kPortControl;
+    std::function<void(const std::string&)> log;
+};
+
+class Server
+{
+public:
+    Server(IHost* host, const ServerOptions& o);
+    ~Server();
+    bool start(std::string& err);
+    void stop();
+    std::vector<SlotInfo> snapshot();
+    void showUI(uint32_t session);
+    void loadOnSession(uint32_t session, const std::string& auId);      // asks the MPC plugin's session to load this instrument (runs on its own thread)
+    bool isFav(const std::string& auId); void setFav(const std::string& auId, bool on);
+    uint64_t totalRequests() const { return reqCount_.load(); }
+    std::atomic<bool> autoOpenWindow{true};     // open the instrument's own window when an instrument is loaded
+private:
+    struct Slot;
+    struct Queued;
+    void beaconLoop();
+    void acceptLoop();
+    void udpLoop();
+    void clientLoop(std::shared_ptr<Slot> s, int fd);
+    void renderLoop(std::shared_ptr<Slot> s);
+    void sendLine(Slot& s, const std::string& line);
+    void sendAuList(Slot& s);
+    void sendPresetsAndParams(Slot& s, bool valuesOnly);
+    bool loadAu(Slot& s, const std::string& auId, bool restore);
+    void handleLine(const std::shared_ptr<Slot>& s, const std::string& line);
+    void sendUdp(Slot& s, const uint8_t* data, size_t len);
+    void delayLoop();
+    void log(const std::string& m) { if (o_.log) o_.log(m); }
+    std::string statePath(const std::string& token) const { return o_.stateDir + "/" + token + ".plist"; }
+
+    IHost* host_; ServerOptions o_;
+    std::atomic<bool> run_{false};
+    int tcpFd_ = -1, udpFd_ = -1, beaconFd_ = -1;
+    std::vector<std::thread> threads_;
+    std::mutex slotsMu_; std::vector<std::shared_ptr<Slot>> slots_;
+    std::atomic<uint64_t> reqCount_{0};
+    // favourites (instruments and presets), kept in <stateDir>/favorites.txt
+    std::mutex favMu_; std::set<std::string> favAu_, favPre_;     // favPre_ key: auId + TAB + preset name
+    void loadFavs(); void saveFavsLocked();
+    // delayed sending (simulation only)
+    struct Delayed { double due; int fd; std::vector<uint8_t> data; uint8_t addr[32]; int alen; };
+    std::mutex dMu_; std::vector<Delayed> delayed_; std::thread delayThread_;
+};
+
+} // namespace bridge
