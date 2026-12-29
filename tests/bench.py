@@ -165,6 +165,13 @@ check(pname(P("Preset 1")).lower() <= pname(P("Preset 2")).lower(), "preset sort
 setp(eff, P("Key Clear"), 1.0); run_for(0.4)
 check(pname(P("Preset 3")) != "", "clear restores the list: " + pname(P("Preset 3")))
 setp(eff, P("Preset Sort"), 0.0); setp(eff, P("Search For"), 0.0); run_for(0.3)
+# 2e. new-name target and save (0.4.x)
+setp(eff, P("Search For"), 1.0); run_for(0.3)
+for ch in "abc": setp(eff, P("Key " + ch.upper()), 1.0); run_for(0.3)
+check(pname(P("Keys Info")) == "NAME: abc_", "name entry readout: " + pname(P("Keys Info")))
+setp(eff, P("Save Preset"), 1.0); run_for(0.6)
+check(pname(P("Keys Info")) == "NAME: _", "name cleared after save: " + pname(P("Keys Info")))
+setp(eff, P("Search For"), 0.0); run_for(0.3)
 # 3. diagnostics
 setp(eff, P("Refresh"), 1.0); run_for(0.5)
 for i in range(1, 11):

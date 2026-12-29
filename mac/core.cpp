@@ -221,12 +221,12 @@ void Server::sendPresetsAndParams(Slot& s, bool valuesOnly)
         return;
     }
     std::vector<std::string> pr = b->presets();
-    s.nativeCount = pr.size(); s.userNames = userPresets(s.auId);
-    for (auto& u : s.userNames) pr.push_back("* " + u);          // the person's own presets: prefixed, listed after the instrument's own
+    s.userNames = userPresets(s.auId); s.nativeCount = s.userNames.size();       // nativeCount = how many user presets come first
+    { std::vector<std::string> all; for (auto& u : s.userNames) all.push_back("* " + u); all.insert(all.end(), pr.begin(), pr.end()); pr.swap(all); }   // the person's own presets are listed first, marked "* "
     sendLine(s, "PRESETS\t" + std::to_string(pr.size()));
     s.presetNames = pr;
     { std::lock_guard<std::mutex> fl(favMu_); for (size_t i = 0; i < pr.size() && i < 4096; ++i) sendLine(s, "PN\t" + std::to_string(i) + "\t" + clean(pr[i]) + "\t" + (favPre_.count(s.auId + "\t" + pr[i]) ? "1" : "0")); }
-    sendLine(s, "PEND\t" + std::to_string(b->currentPreset()));
+    { int cp = b->currentPreset(); sendLine(s, "PEND\t" + std::to_string(cp >= 0 ? cp + (int)s.userNames.size() : cp)); }
     s.meta = b->params(); if ((int)s.meta.size() > kMaxSlots) s.meta.resize(kMaxSlots);
     sendLine(s, "PARAMS\t" + std::to_string(s.meta.size()));
     for (size_t i = 0; i < s.meta.size(); ++i)
@@ -292,8 +292,8 @@ void Server::handleLine(const std::shared_ptr<Slot>& sp, const std::string& line
     {
         std::shared_ptr<IBackend> b; { std::lock_guard<std::mutex> l(s.backMu); b = s.backend; }
         if (b) { bool ok; const size_t k = (size_t)atoi(f[1].c_str());
-                 if (k >= s.nativeCount && k - s.nativeCount < s.userNames.size()) { std::lock_guard<std::mutex> rl(s.renderMu); ok = b->loadState(presetDir(s.auId) + "/" + s.userNames[k - s.nativeCount] + ".plist"); }
-                 else { std::lock_guard<std::mutex> rl(s.renderMu); ok = b->selectPreset((int)k); }
+                 if (k < s.userNames.size()) { std::lock_guard<std::mutex> rl(s.renderMu); ok = b->loadState(presetDir(s.auId) + "/" + s.userNames[k] + ".plist"); }
+                 else { std::lock_guard<std::mutex> rl(s.renderMu); ok = b->selectPreset((int)(k - s.userNames.size())); }
                  sendLine(s, std::string("PSEL\t") + (ok ? "1" : "0") + "\t" + f[1]);
                  sendPresetsAndParams(s, false);
                  if (!s.token.empty()) { std::lock_guard<std::mutex> rl(s.renderMu); if (b->saveState(statePath(s.token))) { FILE* fo = fopen((statePath(s.token) + ".id").c_str(), "w"); if (fo) { fputs(s.auId.c_str(), fo); fclose(fo); } } } }

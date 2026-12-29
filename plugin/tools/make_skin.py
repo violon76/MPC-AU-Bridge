@@ -15,7 +15,7 @@ NAMES = ["Output", "Buffer", "Report Latency", "Auto Refresh", "Selected Row", "
 NAMES += ["AU Row %d" % i for i in range(1, 9)] + ["Preset %d" % i for i in range(1, 9)]
 NAMES += ["Preset Page Up", "Preset Page Down", "Prev Preset", "Next Preset", "Sync From Mac", "Current Preset Row", "Status", "Loaded", "Preset"]
 NAMES += ["Diag %d" % i for i in range(1, 11)] + ["Refresh", "Reset Stats"] + ["Knob %d" % i for i in range(1, 65)]
-NAMES += ["Cursor", "Preset Cursor", "QL Selection", "QL Preset Selection", "Favs Only", "Preset Favs Only"] + ["Star %d" % i for i in range(1, 9)] + ["Pstar %d" % i for i in range(1, 9)] + ["Selection Info", "Preset Selection Info", "Link Banner", "Test A", "Test B", "Test C", "Test D", "Wheel Info"] + ["Key %s" % c for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"] + ["Key %d" % i for i in range(10)] + ["Key Space", "Key Delete", "Key Clear", "Search For", "Sort", "Preset Sort", "Search Info", "Preset Search Info", "Keys Info", "Save Preset"]
+NAMES += ["Cursor", "Preset Cursor", "QL Selection", "QL Preset Selection", "Favs Only", "Preset Favs Only"] + ["Star %d" % i for i in range(1, 9)] + ["Pstar %d" % i for i in range(1, 9)] + ["Selection Info", "Preset Selection Info", "Link Banner", "Test A", "Test B", "Test C", "Test D", "Wheel Info"] + ["Key %s" % c for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"] + ["Key %d" % i for i in range(10)] + ["Key Space", "Key Delete", "Key Clear", "Search For", "Sort", "Preset Sort", "Search Info", "Preset Search Info", "Keys Info", "Save Preset", "Keys Open", "Open Search Inst", "Open Search Pre", "Open Name", "Keys Done"]
 K0 = NAMES.index("Knob 1")
 def P(n): return NAMES.index(n)
 
@@ -36,6 +36,7 @@ class MySkin(Skin):
                 {"key": "Parameter %d" % P("QL Selection"), "value": [str(i + 1) for i in range(128)]},
                 {"key": "Parameter %d" % P("QL Preset Selection"), "value": [str(i + 1) for i in range(128)]},
                 {"key": "Parameter %d" % P("Search For"), "value": ["Instruments", "Presets", "Preset Name"]},
+                {"key": "Parameter %d" % P("Keys Open"), "value": ["Off", "On"]},
                 {"key": "Parameter %d" % P("Sort"), "value": ["Name", "Maker", "Favs First"]},
                 {"key": "Parameter %d" % P("Preset Sort"), "value": ["Original", "Name", "Favs First"]},
                 {"key": "Parameter %d" % P("Test B"), "value": [str(i + 1) for i in range(16)]},
@@ -85,6 +86,53 @@ def build(out):
             label("Name", None, (112, 8, 160, 44), 22, hexa(DM), "left verticallyCentred", False),
             label("Value", None, (112, 54, 160, 44), 28, hexa(TX), "left verticallyCentred")]}))
 
+    # ---------------------------------------------------------------- KEYS (search + sort)
+    def d_keys(d):
+        rr(d, [23, 8, 1257, 74], 4, fill=PN, outline=BD)
+        text(d, (23, 531), "SORT INSTRUMENTS", 15, LB, "lm", spacing=1.5); text(d, (23, 593), "SORT PRESETS", 15, LB, "lm", spacing=1.5)
+    S.img("bg_keys.png", page_bg(d_keys))
+    EK = [entry("keysbg", "Image", {"version": 2, "imageType": "Regular", "colour": "0", "image": "bg_keys.png"}, (0, 0, 1280, 628), 0),
+          label("Name", P("Keys Info"), (40, 8, 560, 66), 40, hexa(TX)), label("Value", P("Keys Info"), (600, 8, 300, 66), 22, hexa(LB), "right verticallyCentred", False)]
+    S.img("kdone_on.png", chip("DONE", True, 150, 50, ACC, 20)); S.img("kdone_off.png", chip("DONE", False, 150, 50, ACC, 20))
+    EK.append(button(P("Keys Done"), "kdone_on.png", "kdone_off.png", (1100, 16, 150, 50)))
+    rows = [("0123456789", "Key %s"), ("QWERTYUIOP", "Key %s"), ("ASDFGHJKL", "Key %s"), ("ZXCVBNM", "Key %s")]
+    for ri, (row, fmt) in enumerate(rows):
+        x0 = 23 + (10 - len(row)) * 62
+        for ci, ch in enumerate(row):
+            S.img("key_%s_on.png" % ch, chip(ch, True, 112, 72, ACC, 32)); S.img("key_%s_off.png" % ch, chip(ch, False, 112, 72, ACC, 32))
+            EK.append(button(P(fmt % ch), "key_%s_on.png" % ch, "key_%s_off.png" % ch, (x0 + ci * 124, 86 + ri * 80, 112, 72)))
+    y4 = 86 + 4 * 80
+    for t, nm, x, w, col in [("SPACE", "Key Space", 300, 520, ACC), ("DELETE", "Key Delete", 835, 200, OR), ("CLEAR", "Key Clear", 1047, 200, OR)]:
+        S.img("kk_%s_on.png" % nm.replace(" ", ""), chip(t, True, w, 72, col, 24)); S.img("kk_%s_off.png" % nm.replace(" ", ""), chip(t, False, w, 72, col, 24))
+        EK.append(button(P(nm), "kk_%s_on.png" % nm.replace(" ", ""), "kk_%s_off.png" % nm.replace(" ", ""), (x, y4, w, 72)))
+    S.img("ksv_on.png", chip("SAVE PRESET", True, 265, 72, OR, 22)); S.img("ksv_off.png", chip("SAVE PRESET", False, 265, 72, OR, 22))
+    EK.append(button(P("Save Preset"), "ksv_on.png", "ksv_off.png", (23, y4, 265, 72)))
+    for (par, names, y) in [("Sort", ["NAME", "MAKER", "FAVS FIRST"], 520), ("Preset Sort", ["ORIGINAL", "NAME", "FAVS FIRST"], 582)]:
+        for i, t in enumerate(names):
+            S.img("so_%s_%d_on.png" % (par[0], i), chip(t, True, 300, 50, YE, 18)); S.img("so_%s_%d_off.png" % (par[0], i), chip(t, False, 300, 50, YE, 18))
+            EK.append(button(P(par), "so_%s_%d_on.png" % (par[0], i), "so_%s_%d_off.png" % (par[0], i), (300 + i * 312, y - 14 if y == 520 else y - 14, 300, 50), i, 3))
+
+    def gate(entries, idx):
+        out = []
+        for e in entries:
+            e = dict(e); bd = dict(e["bounds"]); bd["version"] = 2; bd["showWhenDataModelInvalid"] = "Hide"
+            bd["additionalInvalidatingHandles"] = ["IndexedEnabling/%d/2/Parameter %d" % (idx, P("Keys Open"))]; e["bounds"] = bd; out.append(e)
+        return out
+    def icon_chip(kind, on, w, h, col):
+        im = canvas(w, h); d = ImageDraw.Draw(im)
+        rr(d, [1, 1, w - 1, h - 1], 4, fill=col if on else BT, outline=None if on else BD, width=1)
+        c = (8, 9, 12) if on else (200, 206, 220); k = SS; cx, cy_ = w / 2, h / 2
+        if kind == "loupe":
+            d.ellipse([(cx - 15) * k, (cy_ - 17) * k, (cx + 9) * k, (cy_ + 7) * k], outline=c, width=int(4 * k))
+            d.line([(cx + 6) * k, (cy_ + 4) * k, (cx + 18) * k, (cy_ + 16) * k], fill=c, width=int(6 * k))
+        else:
+            d.rectangle([(cx - 15) * k, (cy_ - 15) * k, (cx + 15) * k, (cy_ + 15) * k], outline=c, width=int(3 * k))
+            d.rectangle([(cx - 8) * k, (cy_ - 15) * k, (cx + 7) * k, (cy_ - 5) * k], fill=c)
+            d.rectangle([(cx - 9) * k, (cy_ + 3) * k, (cx + 9) * k, (cy_ + 15) * k], outline=c, width=int(2 * k))
+        return down(im)
+    for kind, col in (("loupe", ACC), ("floppy", OR)):
+        S.img("ic_%s_on.png" % kind, icon_chip(kind, True, 80, 48, col)); S.img("ic_%s_off.png" % kind, icon_chip(kind, False, 80, 48, col))
+
     # ---------------------------------------------------------------- SOUND
     def d_sound(d):
         rr(d, [23, 8, 700, 56], 4, fill=PN, outline=BD); d.rectangle([23 * SS, 8 * SS, 29 * SS, 56 * SS], fill=ACC)
@@ -112,17 +160,18 @@ def build(out):
     for nm, t, w, x, col in [("Rescan", "RESCAN", 150, 23, GY), ("Unload", "UNLOAD", 150, 183, GY)]:
         S.img("btn_%s_on.png" % nm, chip(t, True, w, 48, col, 18)); S.img("btn_%s_off.png" % nm, chip(t, False, w, 48, col, 18))
         E.append(button(P(nm), "btn_%s_on.png" % nm, "btn_%s_off.png" % nm, (x, 565, w, 48)))
-    S.img("load_on.png", load_btn("LOAD  (Q-LINK 14)", True, 447, 48, ACC)); S.img("load_off.png", load_btn("LOAD  (Q-LINK 14)", False, 447, 48, ACC))
-    E += [button(P("Load"), "load_on.png", "load_off.png", (493, 565, 447, 48)),
+    S.img("load_on.png", load_btn("LOAD  (Q-LINK 14)", True, 307, 48, ACC)); S.img("load_off.png", load_btn("LOAD  (Q-LINK 14)", False, 307, 48, ACC))
+    E += [button(P("Load"), "load_on.png", "load_off.png", (493, 565, 307, 48)), button(P("Open Search Inst"), "ic_loupe_on.png", "ic_loupe_off.png", (815, 565, 80, 48)),
           button(P("Page Up"), "arL_on.png", "arL_off.png", (985, 565, 48, 48)), label("Value", P("Page Up"), (1038, 565, 170, 48), 22, hexa(TX), "horizontallyCentred verticallyCentred"),
           button(P("Page Down"), "arR_on.png", "arR_off.png", (1209, 565, 48, 48))]
+    E = gate(E, 0) + gate(EK, 1)
     S.tab("SOUND", 0, 0, "bg_sound.png", E, {13: P("QL Selection"), 14: P("Load")}, [], "Column")
 
     # ---------------------------------------------------------------- PRESETS
     def d_pre(d):
         rr(d, [23, 8, 700, 56], 4, fill=PN, outline=BD); d.rectangle([23 * SS, 8 * SS, 29 * SS, 56 * SS], fill=VI)
         list_rows(d, 112, VI)
-        text(d, (23, 589), "TAP A ROW = LOAD   -   STAR = FAVOURITE", 16, LB, "lm", spacing=1.5)
+        text(d, (215, 589), "TAP A ROW = LOAD   -   STAR = FAVOURITE", 16, LB, "lm", spacing=1.5)
     S.img("bg_presets.png", page_bg(d_pre))
     E = [label("Name", P("Loaded"), (45, 8, 330, 48), 28, hexa(TX)), label("Name", P("Preset"), (380, 8, 316, 48), 24, hexa(VI), "right verticallyCentred")]
     S.img("btn_sync_on.png", chip("SYNC KNOBS FROM MAC", True, 280, 40, VI, 15)); S.img("btn_sync_off.png", chip("SYNC KNOBS FROM MAC", False, 280, 40, VI, 15))
@@ -140,8 +189,10 @@ def build(out):
     E += [label("Name", P("Preset Search Info"), (30, 87, 560, 24), 21, hexa(LB), "left verticallyCentred"), label("Value", P("Preset Search Info"), (600, 87, 340, 24), 21, hexa(DM), "right verticallyCentred", False)]
     E += [entry("selbox", "selbox", {"version": 1, "handleName": "Data"}, (957, 58, 170, 48), P("Preset Cursor"), focus="Yes"), label("Name", P("Preset Selection Info"), (1133, 58, 124, 48), 24, hexa(TX), "right verticallyCentred"),
           button(P("Preset Favs Only"), "favonly_on.png", "favonly_off.png", (830, 565, 140, 48)),
+          button(P("Open Search Pre"), "ic_loupe_on.png", "ic_loupe_off.png", (23, 565, 80, 48)), button(P("Open Name"), "ic_floppy_on.png", "ic_floppy_off.png", (113, 565, 80, 48)),
           button(P("Preset Page Up"), "arL_on.png", "arL_off.png", (985, 565, 48, 48)), label("Value", P("Preset Page Up"), (1038, 565, 170, 48), 22, hexa(TX), "horizontallyCentred verticallyCentred"),
           button(P("Preset Page Down"), "arR_on.png", "arR_off.png", (1209, 565, 48, 48))]
+    E = gate(E, 0) + gate(EK, 1)
     S.tab("PRESETS", 1, 0, "bg_presets.png", E, {13: P("QL Preset Selection")}, [], "Column")
 
     # ---------------------------------------------------------------- PARAMS 1-16 ... 49-64
@@ -195,33 +246,6 @@ def build(out):
         S.img("btn_%s_on.png" % nm.replace(" ", ""), chip(t, True, 170, 48, GY, 18)); S.img("btn_%s_off.png" % nm.replace(" ", ""), chip(t, False, 170, 48, GY, 18))
         E.append(button(P(nm), "btn_%s_on.png" % nm.replace(" ", ""), "btn_%s_off.png" % nm.replace(" ", ""), (x, 568, 170, 48)))
     S.tab("LINK", 3, 0, "bg_link.png", E, {13: P("Output")}, [], "Column")
-
-    # ---------------------------------------------------------------- KEYS (search + sort)
-    def d_keys(d):
-        rr(d, [23, 8, 1257, 74], 4, fill=PN, outline=BD)
-        text(d, (23, 531), "SORT INSTRUMENTS", 15, LB, "lm", spacing=1.5); text(d, (23, 593), "SORT PRESETS", 15, LB, "lm", spacing=1.5)
-    S.img("bg_keys.png", page_bg(d_keys))
-    E = [label("Name", P("Keys Info"), (40, 8, 560, 66), 40, hexa(TX)), label("Value", P("Keys Info"), (600, 8, 300, 66), 22, hexa(LB), "right verticallyCentred", False)]
-    for i, t in enumerate(["INSTRUMENTS", "PRESETS", "NEW NAME"]):
-        S.img("kt_%d_on.png" % i, chip(t, True, 108, 50, ACC, 13)); S.img("kt_%d_off.png" % i, chip(t, False, 108, 50, ACC, 13))
-        E.append(button(P("Search For"), "kt_%d_on.png" % i, "kt_%d_off.png" % i, (910 + i * 116, 16, 108, 50), i, 3))
-    rows = [("0123456789", "Key %s"), ("QWERTYUIOP", "Key %s"), ("ASDFGHJKL", "Key %s"), ("ZXCVBNM", "Key %s")]
-    for ri, (row, fmt) in enumerate(rows):
-        x0 = 23 + (10 - len(row)) * 62
-        for ci, ch in enumerate(row):
-            S.img("key_%s_on.png" % ch, chip(ch, True, 112, 72, ACC, 32)); S.img("key_%s_off.png" % ch, chip(ch, False, 112, 72, ACC, 32))
-            E.append(button(P(fmt % ch), "key_%s_on.png" % ch, "key_%s_off.png" % ch, (x0 + ci * 124, 86 + ri * 80, 112, 72)))
-    y4 = 86 + 4 * 80
-    for t, nm, x, w, col in [("SPACE", "Key Space", 300, 520, ACC), ("DELETE", "Key Delete", 835, 200, OR), ("CLEAR", "Key Clear", 1047, 200, OR)]:
-        S.img("kk_%s_on.png" % nm.replace(" ", ""), chip(t, True, w, 72, col, 24)); S.img("kk_%s_off.png" % nm.replace(" ", ""), chip(t, False, w, 72, col, 24))
-        E.append(button(P(nm), "kk_%s_on.png" % nm.replace(" ", ""), "kk_%s_off.png" % nm.replace(" ", ""), (x, y4, w, 72)))
-    S.img("ksv_on.png", chip("SAVE PRESET", True, 265, 72, OR, 22)); S.img("ksv_off.png", chip("SAVE PRESET", False, 265, 72, OR, 22))
-    E.append(button(P("Save Preset"), "ksv_on.png", "ksv_off.png", (23, y4, 265, 72)))
-    for (par, names, y) in [("Sort", ["NAME", "MAKER", "FAVS FIRST"], 520), ("Preset Sort", ["ORIGINAL", "NAME", "FAVS FIRST"], 582)]:
-        for i, t in enumerate(names):
-            S.img("so_%s_%d_on.png" % (par[0], i), chip(t, True, 300, 50, YE, 18)); S.img("so_%s_%d_off.png" % (par[0], i), chip(t, False, 300, 50, YE, 18))
-            E.append(button(P(par), "so_%s_%d_on.png" % (par[0], i), "so_%s_%d_off.png" % (par[0], i), (300 + i * 312, y - 14 if y == 520 else y - 14, 300, 50), i, 3))
-    S.tab("KEYS", 4, 0, "bg_keys.png", E, {}, [], "RowTopDown")
 
     S.write()
 

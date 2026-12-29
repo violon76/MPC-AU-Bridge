@@ -52,6 +52,7 @@ enum ParamIndex
     P_KTARGET, P_SORT, P_PSORT,              // search target (instruments / presets), sort modes
     P_SRCHINFO, P_PSRCHINFO, P_KINFO,        // texts: search readout on SOUND / PRESETS / KEYS
     P_KSAVE,                                 // 0.4.0: save the current sound as a preset, named with the keys
+    P_KOPEN, P_OPENA, P_OPENB, P_OPENN, P_KDONE,   // 0.5.0: the keyboard shows on the SOUND / PRESETS pages (loupe, floppy, DONE)
     P_COUNT
 };
 
@@ -123,6 +124,8 @@ public:
         addParam(mpc::choiceParam("ktarget", "Search For", {"Instruments", "Presets", "Preset Name"}, 0));
         addParam(mpc::choiceParam("sort", "Sort", {"Name", "Maker", "Favs First"}, 0)); addParam(mpc::choiceParam("psort", "Preset Sort", {"Original", "Name", "Favs First"}, 0));
         addParam(mpc::boolParam("srchinfo", "Search Info", false)); addParam(mpc::boolParam("psrchinfo", "Preset Search Info", false)); addParam(mpc::boolParam("kinfo", "Keys Info", false)); addParam(mpc::boolParam("ksave", "Save Preset", false));
+          addParam(mpc::choiceParam("kopen", "Keys Open", {"Off", "On"}, 0)); addParam(mpc::boolParam("opena", "Open Search Inst", false)); addParam(mpc::boolParam("openb", "Open Search Pre", false));
+          addParam(mpc::boolParam("openn", "Open Name", false)); addParam(mpc::boolParam("kdone", "Keys Done", false));
 
         staticNames_ = std::getenv("AUBRIDGE_STATIC_NAMES") != nullptr;
         std::random_device rd; std::mt19937_64 g(rd() ^ (uint64_t)nowUs());
@@ -219,6 +222,9 @@ public:
           if (k >= 0) { evCnt_[k].fetch_add(1); uiDirty_ = true; } }
         if (i >= P_TA && i <= P_TINFO) return;
         if (i >= P_SRCHINFO && i <= P_KINFO) return;
+        if (i == P_KOPEN) { uiDirty_ = true; return; }
+        if (i >= P_OPENA && i <= P_OPENN) { if (v >= 0.5f && !syncing_.load()) post("OPEN:" + std::to_string(i - P_OPENA)); return; }
+        if (i == P_KDONE) { if (v >= 0.5f && !syncing_.load()) post("DONE"); return; }
         if (i == P_KSAVE) { if (v >= 0.5f && !syncing_.load()) post("SAVEPRE"); return; }
         if (i == P_KTARGET) { uiDirty_ = true; return; }
         if (i == P_SORT || i == P_PSORT) { if (!syncing_.load()) post("FILT"); return; }
@@ -555,7 +561,7 @@ private:
     std::string command(const std::string& c)
     {
         if (c == "SAVE") return "SAVE\n";
-        if (c.rfind("CUR:", 0) == 0 || c.rfind("PCUR:", 0) == 0 || c == "FILT" || c.rfind("STAR:", 0) == 0 || c.rfind("KEY:", 0) == 0 || c == "SAVEPRE") return viewCommand(c);
+        if (c.rfind("CUR:", 0) == 0 || c.rfind("PCUR:", 0) == 0 || c == "FILT" || c.rfind("STAR:", 0) == 0 || c.rfind("KEY:", 0) == 0 || c == "SAVEPRE" || c == "DONE" || c.rfind("OPEN:", 0) == 0) return viewCommand(c);
         if (c.rfind("BTN:", 0) != 0) return "";
         const int i = atoi(c.c_str() + 4);
         std::string out;
@@ -707,10 +713,17 @@ private:
             else if (i == P_KCLEAR) t.clear();
             resetButton(i); rebuildViews(); return "";
         }
+        if (c.rfind("OPEN:", 0) == 0)
+        {
+            const int k = atoi(c.c_str() + 5); resetButton(P_OPENA + k); qSet(P_KTARGET, k == 0 ? 0.0f : (k == 1 ? 0.5f : 1.0f), true); qSet(P_KOPEN, 1.0f, true); uiDirty_ = true; rebuildViews(); return "";
+        }
+        if (c == "DONE") { resetButton(P_KDONE); qSet(P_KOPEN, 0.0f, true); uiDirty_ = true; return ""; }
         if (c == "SAVEPRE")
         {
             resetButton(P_KSAVE); uiDirty_ = true;
+            if (getInt(P_KTARGET) != 2) return "";
             if (saveName_.empty() || !auReady_) return "";
+            qSet(P_KOPEN, 0.0f, true);
             std::string nm = saveName_; nm[0] = (char)toupper((unsigned char)nm[0]); saveName_.clear();
             return "USERSAVE\t" + nm + "\n";
         }
