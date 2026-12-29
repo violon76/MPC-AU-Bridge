@@ -18,7 +18,7 @@ English version: [README.md](README.md)
 
 ## Prérequis
 
-- MPC avec **External Plugin Support** activé (MPC OS 3.10.1 ou plus ; voir le [SDK Akai](https://github.com/inmusic-software/mpc-plugin-builder-sdk)). Testé uniquement sur **MPC Live III, MPC OS 3.11**. Non testé sur les autres modèles (XL, One, Gen1...).
+- MPC avec **External Plugin Support** activé (MPC OS 3.10.1 ou plus ; voir le [SDK Akai](https://github.com/inmusic-software/mpc-plugin-builder-sdk)). Testé uniquement sur **MPC Live III, MPC OS 3.11**. Non testé sur les autres modèles (XL, One, Gen1...). Le zip contient une version 32 bits pour les modèles Gen1 (MPC X, Live, Live II, One, Key, Force) ; elle compile mais **n'a jamais tourné sur une vraie MPC Gen1**, et l'add-in USB ci-dessous n'est pas porté pour elles (utiliser le Wi-Fi avec un buffer de 64 ms ou plus). Les retours de propriétaires Gen1 sont bienvenus.
 - Un Mac Apple silicon (testé uniquement en arm64). Instruments **Audio Unit** seulement (pas d'effets, pas de VST3).
 - Un réseau entre les deux. **Le Wi-Fi fonctionne mais demande un grand buffer (64 ms ou plus dans nos essais, craquements à 32-48 ms).** Un **câble USB-C** donne une liaison réseau de quelques ms (buffer de 6 ms OK dans nos essais), mais il faut l'add-in ci-dessous.
 

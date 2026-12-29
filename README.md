@@ -18,7 +18,7 @@ French version: [LISEZ-MOI.md](LISEZ-MOI.md)
 
 ## Requirements
 
-- MPC with **External Plugin Support** enabled (MPC OS 3.10.1 or later; see the [Akai MPC Plugin SDK](https://github.com/inmusic-software/mpc-plugin-builder-sdk)). Tested only on an **MPC Live III, MPC OS 3.11**. Not tested on any other MPC (XL, One, Gen1 ...).
+- MPC with **External Plugin Support** enabled (MPC OS 3.10.1 or later; see the [Akai MPC Plugin SDK](https://github.com/inmusic-software/mpc-plugin-builder-sdk)). Tested only on an **MPC Live III, MPC OS 3.11**. Not tested on any other MPC (XL, One, Gen1 ...). The zip contains a 32-bit build for the Gen1 models (MPC X, Live, Live II, One, Key, Force); it compiles but has **never been run on a real Gen1 MPC**, and the USB add-in below is not ported to them (use Wi-Fi with a buffer of 64 ms or more). Reports from Gen1 owners are welcome.
 - A Mac with Apple silicon. Tested only on an arm64 Mac. Audio Unit **instruments** only (no effects, no VST3).
 - A network between both. **Wi-Fi works but needs a large buffer (64 ms or more in our tests, crackles at 32 to 48 ms).** A **USB-C cable** gives a network link with a few ms latency (buffer 6 ms worked in our tests), but it needs the add-in below.
 
