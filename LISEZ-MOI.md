@@ -5,6 +5,8 @@ Jouer des **instruments Audio Unit hébergés sur un Mac** depuis une **MPC Akai
 English version: [README.md](README.md)
 
 > **LOGICIEL BÊTA. À utiliser à vos risques.** Lisez « Risques » et « Limites » avant toute installation. Sauvegardez la MPC d'abord.
+>
+> **Avertissement.** Ce projet installe un plugin sur votre MPC, un add-in qui modifie la configuration USB de la MPC en cours de fonctionnement et exécute un script en root, et une app Mac non signée et non notarisée. Il est fourni « en l'état », sans garantie d'aucune sorte (voir la licence GPL-3.0-or-later, articles 15 et 16). **L'auteur ne peut être tenu responsable d'aucun dommage, perte de données, plantage, corruption d'un disque ou d'un projet, perte de garantie ou de support, ni d'aucune autre conséquence de son utilisation.** Vous êtes responsable de vos sauvegardes et de ce que vous installez. C'est un projet personnel indépendant, sans lien avec Akai Professional, inMusic, Apple ou un éditeur d'Audio Units, qui ne le soutiennent pas ; leurs noms servent seulement à indiquer ce avec quoi le logiciel fonctionne. Ne demandez pas de support à Akai ou inMusic pour ce logiciel.
 
 ## Principe
 
