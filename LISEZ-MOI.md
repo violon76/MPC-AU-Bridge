@@ -14,6 +14,7 @@ English version: [README.md](README.md)
 - Le plugin rejoue ce qui est revenu il y a « Buffer » ms (6 à 192 ms). Le buffer est la latence acceptée : plus il est bas, plus le réseau doit être régulier.
 - L'app Mac s'annonce par un message UDP (port 47601) ; contrôle et audio passent par le port 47600. Si la détection échoue, mettre l'adresse IP du Mac dans `Content/bridge-host.txt` (dossier du plugin).
 - Presets, favoris (étoiles), recherche et tri sont disponibles sur l'écran de la MPC ; l'app Mac a la même liste et peut aussi charger un instrument sur la MPC.
+- **Vos propres presets :** enregistrez le son actuel de n'importe quel instrument sous un nom, depuis l'app Mac (« Save preset... ») ou depuis la MPC (nom tapé au clavier à l'écran, puis SAVE PRESET). Ce sont des états complets de l'instrument, stockés sur le Mac dans `~/Library/Application Support/AU Bridge/Presets/`, et ils apparaissent dans la liste de presets de l'instrument des deux côtés, marqués « * ». Utile pour les Audio Units dont les presets propres ne sont pas accessibles. Non stockés dans le projet MPC : ils restent sur ce Mac.
 
 ## Prérequis
 

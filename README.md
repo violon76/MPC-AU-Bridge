@@ -14,6 +14,7 @@ French version: [LISEZ-MOI.md](LISEZ-MOI.md)
 - The plugin plays back what came back "Buffer" ms earlier (6 to 192 ms). The buffer is the latency you accept: the lower, the more sensitive to network jitter.
 - The Mac app announces itself with a UDP beacon (port 47601); control and audio use port 47600. If discovery fails, put the Mac's IP address in `Content/bridge-host.txt` inside the plugin folder.
 - Presets, favourites (stars), search and sort are available on the MPC screen; the Mac app has the same list and can also load an instrument on the MPC.
+- **Your own presets:** save the current sound of any instrument under a name, from the Mac app ("Save preset...") or from the MPC (type the name with the on-screen keyboard, then SAVE PRESET). They are full instrument states stored on the Mac in `~/Library/Application Support/AU Bridge/Presets/`, and they appear in the instrument's preset list on both sides marked with "* ". Useful for Audio Units whose own presets are not exposed. Not stored in the MPC project: they stay on that Mac.
 
 ## Requirements
 
