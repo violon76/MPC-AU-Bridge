@@ -16,6 +16,8 @@
 #include <sys/socket.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#include <dirent.h>
+#include <algorithm>
 #include <unordered_map>
 
 namespace bridge {
@@ -34,7 +36,7 @@ struct Server::Slot
     std::mutex sendMu;
     std::mutex backMu; std::shared_ptr<IBackend> backend;
     std::mutex renderMu;                       // held while rendering and while the control thread changes the sound
-    std::vector<ParamMeta> meta; std::vector<std::string> presetNames;
+    std::vector<ParamMeta> meta; std::vector<std::string> presetNames; size_t nativeCount = 0; std::vector<std::string> userNames;
     std::mutex qMu; std::condition_variable qCv; std::deque<Queued> q; bool stopRender = false;
     std::thread renderThr;
     uint64_t expected = 0; bool haveExpected = false; uint16_t lastId = 0;
@@ -173,6 +175,40 @@ void Server::sendAuList(Slot& s)
     sendLine(s, "AUEND");
 }
 
+// ---- user presets: full instrument states saved by the person, kept on the Mac in <Application Support>/AU Bridge/Presets/<instrument>/<name>.plist
+static std::string cleanName(std::string n)
+{
+    for (char& ch : n) if (!(isalnum((unsigned char)ch) || ch == ' ' || ch == '-' || ch == '_' || ch == '.' || (unsigned char)ch >= 0x80)) ch = '_';
+    while (!n.empty() && (n.front() == ' ' || n.front() == '.')) n.erase(n.begin());
+    while (!n.empty() && n.back() == ' ') n.pop_back();
+    if (n.size() > 40) n.resize(40);
+    return n;
+}
+std::string Server::presetDir(const std::string& auId) const
+{
+    std::string base = o_.stateDir; size_t p = base.rfind('/'); if (p != std::string::npos) base.resize(p);
+    std::string id = auId; for (char& ch : id) if (!isalnum((unsigned char)ch)) ch = '_';
+    return base + "/Presets/" + id;
+}
+std::vector<std::string> Server::userPresets(const std::string& auId)
+{
+    std::vector<std::string> v; DIR* d = opendir(presetDir(auId).c_str()); if (!d) return v;
+    while (dirent* e = readdir(d)) { std::string n = e->d_name; if (n.size() > 6 && n.compare(n.size() - 6, 6, ".plist") == 0) v.push_back(n.substr(0, n.size() - 6)); }
+    closedir(d); std::sort(v.begin(), v.end()); return v;
+}
+bool Server::saveUserPreset(uint32_t session, const std::string& rawName)
+{
+    std::shared_ptr<Slot> t; { std::lock_guard<std::mutex> l(slotsMu_); for (auto& s : slots_) if (s->session == session && s->alive) t = s; }
+    if (!t) return false; const std::string name = cleanName(rawName); if (name.empty()) return false;
+    std::shared_ptr<IBackend> b; { std::lock_guard<std::mutex> l(t->backMu); b = t->backend; } if (!b || t->auId.empty()) return false;
+    const std::string dir = presetDir(t->auId); { std::string cmd = "mkdir -p '" + dir + "'"; if (system(cmd.c_str()) != 0) return false; }
+    bool ok; { std::lock_guard<std::mutex> rl(t->renderMu); ok = b->saveState(dir + "/" + name + ".plist"); }
+    log(std::string("user preset '") + name + "' " + (ok ? "saved" : "NOT saved"));
+    if (ok) { sendPresetsAndParams(*t, false); }
+    return ok;
+}
+bool Server::deleteUserPreset(const std::string& auId, const std::string& name) { return remove((presetDir(auId) + "/" + cleanName(name) + ".plist").c_str()) == 0; }
+
 void Server::sendPresetsAndParams(Slot& s, bool valuesOnly)
 {
     std::shared_ptr<IBackend> b; { std::lock_guard<std::mutex> l(s.backMu); b = s.backend; }
@@ -185,6 +221,8 @@ void Server::sendPresetsAndParams(Slot& s, bool valuesOnly)
         return;
     }
     std::vector<std::string> pr = b->presets();
+    s.nativeCount = pr.size(); s.userNames = userPresets(s.auId);
+    for (auto& u : s.userNames) pr.push_back("* " + u);          // the person's own presets: prefixed, listed after the instrument's own
     sendLine(s, "PRESETS\t" + std::to_string(pr.size()));
     s.presetNames = pr;
     { std::lock_guard<std::mutex> fl(favMu_); for (size_t i = 0; i < pr.size() && i < 4096; ++i) sendLine(s, "PN\t" + std::to_string(i) + "\t" + clean(pr[i]) + "\t" + (favPre_.count(s.auId + "\t" + pr[i]) ? "1" : "0")); }
@@ -253,11 +291,14 @@ void Server::handleLine(const std::shared_ptr<Slot>& sp, const std::string& line
     else if (c == "PRESET" && f.size() >= 2)
     {
         std::shared_ptr<IBackend> b; { std::lock_guard<std::mutex> l(s.backMu); b = s.backend; }
-        if (b) { bool ok; { std::lock_guard<std::mutex> rl(s.renderMu); ok = b->selectPreset(atoi(f[1].c_str())); }
+        if (b) { bool ok; const size_t k = (size_t)atoi(f[1].c_str());
+                 if (k >= s.nativeCount && k - s.nativeCount < s.userNames.size()) { std::lock_guard<std::mutex> rl(s.renderMu); ok = b->loadState(presetDir(s.auId) + "/" + s.userNames[k - s.nativeCount] + ".plist"); }
+                 else { std::lock_guard<std::mutex> rl(s.renderMu); ok = b->selectPreset((int)k); }
                  sendLine(s, std::string("PSEL\t") + (ok ? "1" : "0") + "\t" + f[1]);
                  sendPresetsAndParams(s, false);
                  if (!s.token.empty()) { std::lock_guard<std::mutex> rl(s.renderMu); if (b->saveState(statePath(s.token))) { FILE* fo = fopen((statePath(s.token) + ".id").c_str(), "w"); if (fo) { fputs(s.auId.c_str(), fo); fclose(fo); } } } }
     }
+    else if (c == "USERSAVE" && f.size() >= 2) { saveUserPreset(s.session, f[1]); }
     else if (c == "REFRESH") { sendPresetsAndParams(sp.operator*(), true); }
     else if (c == "SAVE")
     {

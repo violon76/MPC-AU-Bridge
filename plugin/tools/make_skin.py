@@ -15,7 +15,7 @@ NAMES = ["Output", "Buffer", "Report Latency", "Auto Refresh", "Selected Row", "
 NAMES += ["AU Row %d" % i for i in range(1, 9)] + ["Preset %d" % i for i in range(1, 9)]
 NAMES += ["Preset Page Up", "Preset Page Down", "Prev Preset", "Next Preset", "Sync From Mac", "Current Preset Row", "Status", "Loaded", "Preset"]
 NAMES += ["Diag %d" % i for i in range(1, 11)] + ["Refresh", "Reset Stats"] + ["Knob %d" % i for i in range(1, 65)]
-NAMES += ["Cursor", "Preset Cursor", "QL Selection", "QL Preset Selection", "Favs Only", "Preset Favs Only"] + ["Star %d" % i for i in range(1, 9)] + ["Pstar %d" % i for i in range(1, 9)] + ["Selection Info", "Preset Selection Info", "Link Banner", "Test A", "Test B", "Test C", "Test D", "Wheel Info"] + ["Key %s" % c for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"] + ["Key %d" % i for i in range(10)] + ["Key Space", "Key Delete", "Key Clear", "Search For", "Sort", "Preset Sort", "Search Info", "Preset Search Info", "Keys Info"]
+NAMES += ["Cursor", "Preset Cursor", "QL Selection", "QL Preset Selection", "Favs Only", "Preset Favs Only"] + ["Star %d" % i for i in range(1, 9)] + ["Pstar %d" % i for i in range(1, 9)] + ["Selection Info", "Preset Selection Info", "Link Banner", "Test A", "Test B", "Test C", "Test D", "Wheel Info"] + ["Key %s" % c for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"] + ["Key %d" % i for i in range(10)] + ["Key Space", "Key Delete", "Key Clear", "Search For", "Sort", "Preset Sort", "Search Info", "Preset Search Info", "Keys Info", "Save Preset"]
 K0 = NAMES.index("Knob 1")
 def P(n): return NAMES.index(n)
 
@@ -35,7 +35,7 @@ class MySkin(Skin):
                 {"key": "Parameter %d" % P("Preset Cursor"), "value": [str(i + 1) for i in range(256)]},
                 {"key": "Parameter %d" % P("QL Selection"), "value": [str(i + 1) for i in range(128)]},
                 {"key": "Parameter %d" % P("QL Preset Selection"), "value": [str(i + 1) for i in range(128)]},
-                {"key": "Parameter %d" % P("Search For"), "value": ["Instruments", "Presets"]},
+                {"key": "Parameter %d" % P("Search For"), "value": ["Instruments", "Presets", "Preset Name"]},
                 {"key": "Parameter %d" % P("Sort"), "value": ["Name", "Maker", "Favs First"]},
                 {"key": "Parameter %d" % P("Preset Sort"), "value": ["Original", "Name", "Favs First"]},
                 {"key": "Parameter %d" % P("Test B"), "value": [str(i + 1) for i in range(16)]},
@@ -201,10 +201,10 @@ def build(out):
         rr(d, [23, 8, 1257, 74], 4, fill=PN, outline=BD)
         text(d, (23, 531), "SORT INSTRUMENTS", 15, LB, "lm", spacing=1.5); text(d, (23, 593), "SORT PRESETS", 15, LB, "lm", spacing=1.5)
     S.img("bg_keys.png", page_bg(d_keys))
-    E = [label("Name", P("Keys Info"), (40, 8, 640, 66), 40, hexa(TX)), label("Value", P("Keys Info"), (690, 8, 300, 66), 24, hexa(LB), "right verticallyCentred", False)]
-    for i, t in enumerate(["INSTRUMENTS", "PRESETS"]):
-        S.img("kt_%d_on.png" % i, chip(t, True, 118, 50, ACC, 14)); S.img("kt_%d_off.png" % i, chip(t, False, 118, 50, ACC, 14))
-        E.append(button(P("Search For"), "kt_%d_on.png" % i, "kt_%d_off.png" % i, (1000 + i * 128, 16, 118, 50), i, 2))
+    E = [label("Name", P("Keys Info"), (40, 8, 560, 66), 40, hexa(TX)), label("Value", P("Keys Info"), (600, 8, 300, 66), 22, hexa(LB), "right verticallyCentred", False)]
+    for i, t in enumerate(["INSTRUMENTS", "PRESETS", "NEW NAME"]):
+        S.img("kt_%d_on.png" % i, chip(t, True, 108, 50, ACC, 13)); S.img("kt_%d_off.png" % i, chip(t, False, 108, 50, ACC, 13))
+        E.append(button(P("Search For"), "kt_%d_on.png" % i, "kt_%d_off.png" % i, (910 + i * 116, 16, 108, 50), i, 3))
     rows = [("0123456789", "Key %s"), ("QWERTYUIOP", "Key %s"), ("ASDFGHJKL", "Key %s"), ("ZXCVBNM", "Key %s")]
     for ri, (row, fmt) in enumerate(rows):
         x0 = 23 + (10 - len(row)) * 62
@@ -215,6 +215,8 @@ def build(out):
     for t, nm, x, w, col in [("SPACE", "Key Space", 300, 520, ACC), ("DELETE", "Key Delete", 835, 200, OR), ("CLEAR", "Key Clear", 1047, 200, OR)]:
         S.img("kk_%s_on.png" % nm.replace(" ", ""), chip(t, True, w, 72, col, 24)); S.img("kk_%s_off.png" % nm.replace(" ", ""), chip(t, False, w, 72, col, 24))
         E.append(button(P(nm), "kk_%s_on.png" % nm.replace(" ", ""), "kk_%s_off.png" % nm.replace(" ", ""), (x, y4, w, 72)))
+    S.img("ksv_on.png", chip("SAVE PRESET", True, 265, 72, OR, 22)); S.img("ksv_off.png", chip("SAVE PRESET", False, 265, 72, OR, 22))
+    E.append(button(P("Save Preset"), "ksv_on.png", "ksv_off.png", (23, y4, 265, 72)))
     for (par, names, y) in [("Sort", ["NAME", "MAKER", "FAVS FIRST"], 520), ("Preset Sort", ["ORIGINAL", "NAME", "FAVS FIRST"], 582)]:
         for i, t in enumerate(names):
             S.img("so_%s_%d_on.png" % (par[0], i), chip(t, True, 300, 50, YE, 18)); S.img("so_%s_%d_off.png" % (par[0], i), chip(t, False, 300, 50, YE, 18))

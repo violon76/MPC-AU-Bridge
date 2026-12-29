@@ -155,7 +155,7 @@ for _ in range(60):
 check(sw, "switched to the wired beacon by itself: banner = " + pname(P("Link Banner")) + " / " + pname(P("Status")))
 run_for(1.0); check("Connected" in pname(P("Status")), "still connected after the switch: " + pname(P("Status")))
 # 2d. search keyboard and sort (0.3.0)
-setp(eff, P("Search For"), 1.0); run_for(0.3)
+setp(eff, P("Search For"), 0.5); run_for(0.3)
 for ch in "saw": setp(eff, P("Key " + ch.upper()), 1.0); run_for(0.3)
 n1, n2, n3 = pname(P("Preset 1")), pname(P("Preset 2")), pname(P("Preset 3"))
 check("saw" in n1.lower() and "saw" in n2.lower() and n3 == "", "search 'saw' filters the presets: %r %r %r" % (n1, n2, n3))

@@ -60,7 +60,7 @@ static NSColor *kBg, *kPanel, *kText, *kDim, *kAccent;
     const CGFloat W = 860, H = 760;
     win_ = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, W, H) styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable)
                                          backing:NSBackingStoreBuffered defer:NO];
-    win_.title = @"AU Bridge 0.3.0"; [win_ center]; win_.releasedWhenClosed = NO; win_.minSize = NSMakeSize(700, 600);
+    win_.title = @"AU Bridge 0.4.0"; [win_ center]; win_.releasedWhenClosed = NO; win_.minSize = NSMakeSize(700, 600);
     win_.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua]; win_.backgroundColor = kBg;
     NSView* v = win_.contentView; v.wantsLayer = YES; v.layer.backgroundColor = kBg.CGColor;
     const NSAutoresizingMaskOptions top = NSViewMinYMargin, topW = NSViewWidthSizable | NSViewMinYMargin;
@@ -77,6 +77,8 @@ static NSColor *kBg, *kPanel, *kText, *kDim, *kAccent;
     pick_ = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(20, H - 182, 300, 26) pullsDown:NO]; pick_.autoresizingMask = top; [v addSubview:pick_];
     loadBtn_ = [NSButton buttonWithTitle:@"Load on this MPC" target:self action:@selector(loadSelected:)]; loadBtn_.frame = NSMakeRect(330, H - 182, 150, 26); loadBtn_.autoresizingMask = top; loadBtn_.bezelColor = kAccent; [v addSubview:loadBtn_];
     NSButton* ub = [NSButton buttonWithTitle:@"Show window" target:self action:@selector(showUI:)]; ub.frame = NSMakeRect(488, H - 182, 110, 26); ub.autoresizingMask = top; [v addSubview:ub];
+    NSButton* sp = [NSButton buttonWithTitle:@"Save preset..." target:self action:@selector(savePreset:)]; sp.frame = NSMakeRect(606, H - 182, 120, 26); sp.autoresizingMask = top; [v addSubview:sp];
+    NSButton* pf = [NSButton buttonWithTitle:@"Presets folder" target:self action:@selector(openPresets:)]; pf.frame = NSMakeRect(732, H - 182, 108, 26); pf.autoresizingMask = top; [v addSubview:pf];
     search_ = [[NSSearchField alloc] initWithFrame:NSMakeRect(20, H - 220, 330, 28)]; search_.placeholderString = @"Search name or maker"; search_.delegate = self; search_.autoresizingMask = top; [v addSubview:search_];
     sort_ = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(360, H - 220, 150, 28) pullsDown:NO]; [sort_ addItemsWithTitles:@[@"Sort: name", @"Sort: maker", @"Sort: favourites first"]]; sort_.target = self; sort_.action = @selector(refilter:); sort_.autoresizingMask = top; [v addSubview:sort_];
     favOnly_ = [NSButton checkboxWithTitle:@"Favourites only" target:self action:@selector(refilter:)]; favOnly_.frame = NSMakeRect(520, H - 219, 140, 26); favOnly_.autoresizingMask = top; [v addSubview:favOnly_];
@@ -200,6 +202,22 @@ static std::string lower(std::string s) { for (auto& c : s) c = (char)tolower((u
     const BOOL on = auto_.state == NSControlStateValueOn; [ud setBool:on forKey:@"AutoOpenWindow"];
     NSInteger ix = zoom_.indexOfSelectedItem; if (ix >= 0 && ix < (NSInteger)zoomVals_.count) [ud setDouble:[zoomVals_[(NSUInteger)ix] doubleValue] forKey:@"WindowZoom"];
     if (server_) server_->autoOpenWindow = on;
+}
+- (void)savePreset:(id)sender
+{
+    NSInteger i = pick_.indexOfSelectedItem;
+    if (!server_ || i < 0 || i >= (NSInteger)ids_.size()) { [self appendLog:@"No MPC connected."]; return; }
+    NSAlert* al = [[NSAlert alloc] init]; al.messageText = @"Save the current sound as a preset"; al.informativeText = @"It is kept on this Mac and appears in the PRESETS list of the instrument, here and on the MPC, marked with \"* \".";
+    NSTextField* tf = [[NSTextField alloc] initWithFrame:NSMakeRect(0, 0, 300, 24)]; tf.placeholderString = @"Preset name"; al.accessoryView = tf;
+    [al addButtonWithTitle:@"Save"]; [al addButtonWithTitle:@"Cancel"]; al.window.initialFirstResponder = tf;
+    if ([al runModal] != NSAlertFirstButtonReturn) return;
+    NSString* name = [tf.stringValue stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet]; if (name.length == 0) return;
+    const bool ok = server_->saveUserPreset(ids_[(size_t)i], [name UTF8String]); [self appendLog:[NSString stringWithFormat:@"Preset \"%@\" %@", name, ok ? @"saved" : @"NOT saved (is an instrument loaded?)"]];
+}
+- (void)openPresets:(id)sender
+{
+    NSString* dir = [NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"AU Bridge/Presets"];
+    [[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil]; [[NSWorkspace sharedWorkspace] openURL:[NSURL fileURLWithPath:dir]];
 }
 - (void)showUI:(id)sender { NSInteger i = pick_.indexOfSelectedItem; if (server_ && i >= 0 && i < (NSInteger)ids_.size()) server_->showUI(ids_[(size_t)i]); }
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication*)a { return NO; }

@@ -51,6 +51,7 @@ enum ParamIndex
     P_KDIG0 = P_KEY0 + 26, P_KSPACE = P_KDIG0 + 10, P_KDEL, P_KCLEAR,
     P_KTARGET, P_SORT, P_PSORT,              // search target (instruments / presets), sort modes
     P_SRCHINFO, P_PSRCHINFO, P_KINFO,        // texts: search readout on SOUND / PRESETS / KEYS
+    P_KSAVE,                                 // 0.4.0: save the current sound as a preset, named with the keys
     P_COUNT
 };
 
@@ -119,9 +120,9 @@ public:
         for (int i = 0; i < 26; ++i) { std::string n = std::string("Key ") + char('A' + i); addParam(mpc::boolParam((std::string("key") + char('a' + i)).c_str(), n.c_str(), false)); }
         for (int i = 0; i < 10; ++i) { std::string n = "Key " + std::to_string(i); addParam(mpc::boolParam(("keyd" + std::to_string(i)).c_str(), n.c_str(), false)); }
         addParam(mpc::boolParam("keyspace", "Key Space", false)); addParam(mpc::boolParam("keydel", "Key Delete", false)); addParam(mpc::boolParam("keyclear", "Key Clear", false));
-        addParam(mpc::choiceParam("ktarget", "Search For", {"Instruments", "Presets"}, 0));
+        addParam(mpc::choiceParam("ktarget", "Search For", {"Instruments", "Presets", "Preset Name"}, 0));
         addParam(mpc::choiceParam("sort", "Sort", {"Name", "Maker", "Favs First"}, 0)); addParam(mpc::choiceParam("psort", "Preset Sort", {"Original", "Name", "Favs First"}, 0));
-        addParam(mpc::boolParam("srchinfo", "Search Info", false)); addParam(mpc::boolParam("psrchinfo", "Preset Search Info", false)); addParam(mpc::boolParam("kinfo", "Keys Info", false));
+        addParam(mpc::boolParam("srchinfo", "Search Info", false)); addParam(mpc::boolParam("psrchinfo", "Preset Search Info", false)); addParam(mpc::boolParam("kinfo", "Keys Info", false)); addParam(mpc::boolParam("ksave", "Save Preset", false));
 
         staticNames_ = std::getenv("AUBRIDGE_STATIC_NAMES") != nullptr;
         std::random_device rd; std::mt19937_64 g(rd() ^ (uint64_t)nowUs());
@@ -218,6 +219,7 @@ public:
           if (k >= 0) { evCnt_[k].fetch_add(1); uiDirty_ = true; } }
         if (i >= P_TA && i <= P_TINFO) return;
         if (i >= P_SRCHINFO && i <= P_KINFO) return;
+        if (i == P_KSAVE) { if (v >= 0.5f && !syncing_.load()) post("SAVEPRE"); return; }
         if (i == P_KTARGET) { uiDirty_ = true; return; }
         if (i == P_SORT || i == P_PSORT) { if (!syncing_.load()) post("FILT"); return; }
         if (i >= P_KEY0 && i <= P_KCLEAR) { if (v >= 0.5f && !syncing_.load()) post("KEY:" + std::to_string(i)); return; }
@@ -244,7 +246,7 @@ public:
         if (i >= P_PRE0 && i < P_PRE0 + 8) { size_t k = size_t(prePage_) * 8 + size_t(i - P_PRE0); out = k < preView_.size() ? presets_[(size_t)preView_[k]] : ""; return true; }
         if (i == P_SRCHINFO) { out = searchAu_.empty() ? "SEARCH: (KEYS TAB)" : "SEARCH: " + searchAu_ + "_"; return true; }
         if (i == P_PSRCHINFO) { out = searchPre_.empty() ? "SEARCH: (KEYS TAB)" : "SEARCH: " + searchPre_ + "_"; return true; }
-        if (i == P_KINFO) { out = (getInt(P_KTARGET) == 1 ? searchPre_ : searchAu_) + "_"; return true; }
+        if (i == P_KINFO) { const int tg = getInt(P_KTARGET); out = tg == 2 ? "NAME: " + saveName_ + "_" : (tg == 1 ? searchPre_ : searchAu_) + "_"; return true; }
         if (i == P_TINFO) { char b[48]; std::snprintf(b, sizeof b, "A:%d B:%d C:%d D:%d", evCnt_[0].load(), evCnt_[1].load(), evCnt_[2].load(), evCnt_[3].load()); out = b; return true; }
         if (i == P_LINK) { std::string v; linkTexts(out, v); return true; }
         if (i == P_SELINFO) { const int p = selPos(); out = p >= 0 ? std::to_string(p + 1) + " / " + std::to_string(auView_.size()) : "- / " + std::to_string(auView_.size()); return true; }
@@ -283,7 +285,7 @@ public:
         if (i == P_PPGUP || i == P_PPGDN) { out = "Page " + std::to_string(prePage_ + 1) + " / " + std::to_string(std::max<size_t>(1, (preView_.size() + 7) / 8)); return true; }
         if (i == P_SRCHINFO) { out = std::to_string(auView_.size()) + " of " + std::to_string(auList_.size()); return true; }
         if (i == P_PSRCHINFO) { out = std::to_string(preView_.size()) + " of " + std::to_string(presets_.size()); return true; }
-        if (i == P_KINFO) { const bool pr = getInt(P_KTARGET) == 1; out = (pr ? std::to_string(preView_.size()) + " presets" : std::to_string(auView_.size()) + " instruments") + " found"; return true; }
+        if (i == P_KINFO) { const bool pr = getInt(P_KTARGET) == 1; if (getInt(P_KTARGET) == 2) { out = "TYPE THE NAME, THEN SAVE PRESET"; return true; } out = (pr ? std::to_string(preView_.size()) + " presets" : std::to_string(auView_.size()) + " instruments") + " found"; return true; }
         if (i == P_TINFO) { char b[48]; std::snprintf(b, sizeof b, "WHEEL:%d PRE:%d QL13:%d QLP:%d", evCnt_[4].load(), evCnt_[5].load(), evCnt_[6].load(), evCnt_[7].load()); out = b; return true; }
         if (i == P_LINK) { std::string n; linkTexts(n, out); return true; }
         if (i == P_SELINFO || i == P_PSELINFO || (i >= P_STAR0 && i < P_STAR0 + 16) || i == P_CURSOR || i == P_PCURSOR || i == P_QLSEL || i == P_QLPRE || i == P_FAVONLY || i == P_PFAVONLY) { out = ""; return true; }
@@ -553,7 +555,7 @@ private:
     std::string command(const std::string& c)
     {
         if (c == "SAVE") return "SAVE\n";
-        if (c.rfind("CUR:", 0) == 0 || c.rfind("PCUR:", 0) == 0 || c == "FILT" || c.rfind("STAR:", 0) == 0 || c.rfind("KEY:", 0) == 0) return viewCommand(c);
+        if (c.rfind("CUR:", 0) == 0 || c.rfind("PCUR:", 0) == 0 || c == "FILT" || c.rfind("STAR:", 0) == 0 || c.rfind("KEY:", 0) == 0 || c == "SAVEPRE") return viewCommand(c);
         if (c.rfind("BTN:", 0) != 0) return "";
         const int i = atoi(c.c_str() + 4);
         std::string out;
@@ -697,13 +699,20 @@ private:
         if (c == "FILT") { rebuildViews(); return ""; }
         if (c.rfind("KEY:", 0) == 0)
         {
-            const int i = atoi(c.c_str() + 4); std::string& t = getInt(P_KTARGET) == 1 ? searchPre_ : searchAu_;
-            if (i >= P_KEY0 && i < P_KEY0 + 26) { if (t.size() < 20) t += char('a' + (i - P_KEY0)); }
-            else if (i >= P_KDIG0 && i < P_KDIG0 + 10) { if (t.size() < 20) t += char('0' + (i - P_KDIG0)); }
-            else if (i == P_KSPACE) { if (!t.empty() && t.back() != ' ' && t.size() < 20) t += ' '; }
+            const int i = atoi(c.c_str() + 4); const int tg = getInt(P_KTARGET); std::string& t = tg == 2 ? saveName_ : (tg == 1 ? searchPre_ : searchAu_); const size_t cap = tg == 2 ? 28 : 20;
+            if (i >= P_KEY0 && i < P_KEY0 + 26) { if (t.size() < cap) t += char('a' + (i - P_KEY0)); }
+            else if (i >= P_KDIG0 && i < P_KDIG0 + 10) { if (t.size() < cap) t += char('0' + (i - P_KDIG0)); }
+            else if (i == P_KSPACE) { if (!t.empty() && t.back() != ' ' && t.size() < cap) t += ' '; }
             else if (i == P_KDEL) { if (!t.empty()) t.pop_back(); }
             else if (i == P_KCLEAR) t.clear();
             resetButton(i); rebuildViews(); return "";
+        }
+        if (c == "SAVEPRE")
+        {
+            resetButton(P_KSAVE); uiDirty_ = true;
+            if (saveName_.empty() || !auReady_) return "";
+            std::string nm = saveName_; nm[0] = (char)toupper((unsigned char)nm[0]); saveName_.clear();
+            return "USERSAVE\t" + nm + "\n";
         }
         if (c.rfind("CUR:", 0) == 0)
         {
@@ -794,7 +803,7 @@ private:
     }
 
     // ----------------------------------------------------------------------------------------------- data
-    std::string searchAu_, searchPre_;
+    std::string searchAu_, searchPre_, saveName_;
     struct AuEntry { std::string id, name, maker; bool fav = false; };
     bool staticNames_ = false;
     std::atomic<bool> wantDiag_{false}, wantReset_{false}, run_{false}, connected_{false}, auReady_{false}, streaming_{false}, needResync_{false}, reconnect_{false}, syncing_{false}, uiDirty_{false};

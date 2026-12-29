@@ -1,6 +1,6 @@
 # AU Bridge (beta)
 
-Play **Audio Unit instruments hosted on a Mac** from an **Akai MPC** (Live III tested). A small Mac app hosts the AU; an MPC plugin sends it MIDI and knob changes over the network and plays back the audio that returns. Version 0.3.1 beta.
+Play **Audio Unit instruments hosted on a Mac** from an **Akai MPC** (Live III tested). A small Mac app hosts the AU; an MPC plugin sends it MIDI and knob changes over the network and plays back the audio that returns. Version 0.4.1 beta. New in 0.4: your own presets (saved from the Mac app or typed on the MPC) listed with a "* " prefix.
 
 French version: [LISEZ-MOI.md](LISEZ-MOI.md)
 
@@ -32,7 +32,7 @@ The MPC does not expose a network interface on its USB-C port by default. `usbne
 
 ## Install the plugin on the MPC
 
-1. Unzip `releases/0.3.1-beta/AU-Bridge-0.3.1-beta-mpc.zip`.
+1. Unzip `releases/0.4.1-beta/AU-Bridge-0.4.1-beta-mpc.zip`.
 2. Copy the folder `Rafi - VST - AU Bridge` into `VST2 Plugins` on the MPC's storage, **with the plugin unloaded** (never replace the files of a loaded plugin).
 3. Restart the MPC or refresh the plugin list, add "AU Bridge" on an instrument track.
 4. To rebuild instead, see "Build".

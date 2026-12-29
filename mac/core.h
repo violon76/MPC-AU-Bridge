@@ -71,6 +71,10 @@ public:
     std::vector<SlotInfo> snapshot();
     void showUI(uint32_t session);
     void loadOnSession(uint32_t session, const std::string& auId);      // asks the MPC plugin's session to load this instrument (runs on its own thread)
+    bool saveUserPreset(uint32_t session, const std::string& name);          // saves the current state of the session's instrument under that name
+    std::vector<std::string> userPresets(const std::string& auId);
+    bool deleteUserPreset(const std::string& auId, const std::string& name);
+    std::string presetDir(const std::string& auId) const;
     bool isFav(const std::string& auId); void setFav(const std::string& auId, bool on);
     uint64_t totalRequests() const { return reqCount_.load(); }
     std::atomic<bool> autoOpenWindow{true};     // open the instrument's own window when an instrument is loaded
