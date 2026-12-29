@@ -1,6 +1,6 @@
 # AU Bridge (beta)
 
-Play **Audio Unit instruments hosted on a Mac** from an **Akai MPC** (Live III tested). A small Mac app hosts the AU; an MPC plugin sends it MIDI and knob changes over the network and plays back the audio that returns. Version 0.4.1 beta. New in 0.4: your own presets (saved from the Mac app or typed on the MPC) listed with a "* " prefix.
+Play **Audio Unit instruments hosted on a Mac** from an **Akai MPC** (Live III tested). A small Mac app hosts the AU; an MPC plugin sends it MIDI and knob changes over the network and plays back the audio that returns. Version 0.5.0 beta. New in 0.4: your own presets (saved from the Mac app or typed on the MPC) listed with a "* " prefix.
 
 French version: [LISEZ-MOI.md](LISEZ-MOI.md)
 
@@ -13,7 +13,7 @@ French version: [LISEZ-MOI.md](LISEZ-MOI.md)
 - The plugin is the clock. Each audio block is cut into chunks of at most 128 frames; each chunk is one UDP request (MIDI, knob changes, tempo). The Mac renders and answers with stereo float audio.
 - The plugin plays back what came back "Buffer" ms earlier (6 to 192 ms). The buffer is the latency you accept: the lower, the more sensitive to network jitter.
 - The Mac app announces itself with a UDP beacon (port 47601); control and audio use port 47600. If discovery fails, put the Mac's IP address in `Content/bridge-host.txt` inside the plugin folder.
-- Presets, favourites (stars), search and sort are available on the MPC screen; the Mac app has the same list and can also load an instrument on the MPC.
+- Presets, favourites (stars), search and sort are available on the MPC screen (the loupe button opens an on-screen keyboard over the list, DONE closes it); the Mac app has the same list and can also load an instrument on the MPC.
 - **Your own presets:** save the current sound of any instrument under a name, from the Mac app ("Save preset...") or from the MPC (type the name with the on-screen keyboard, then SAVE PRESET). They are full instrument states stored on the Mac in `~/Library/Application Support/AU Bridge/Presets/`, and they appear in the instrument's preset list on both sides marked with "* ". Useful for Audio Units whose own presets are not exposed. Not stored in the MPC project: they stay on that Mac.
 
 ## Requirements
@@ -35,7 +35,7 @@ The MPC does not expose a network interface on its USB-C port by default. `usbne
 
 ## Install the plugin on the MPC
 
-1. Unzip `releases/0.4.1-beta/AU-Bridge-0.4.1-beta-mpc.zip`.
+1. Unzip `releases/0.5.0-beta/AU-Bridge-0.5.0-beta-mpc.zip`.
 2. Copy the folder `Rafi - VST - AU Bridge` into `VST2 Plugins` on the MPC's storage, **with the plugin unloaded** (never replace the files of a loaded plugin).
 3. Restart the MPC or refresh the plugin list, add "AU Bridge" on an instrument track.
 4. To rebuild instead, see "Build".

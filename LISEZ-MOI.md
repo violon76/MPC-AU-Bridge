@@ -1,6 +1,6 @@
 # AU Bridge (bêta)
 
-Jouer des **instruments Audio Unit hébergés sur un Mac** depuis une **MPC Akai** (testé sur Live III). Une petite app Mac héberge l'AU ; un plugin MPC lui envoie le MIDI et les mouvements de potards par le réseau et rejoue l'audio renvoyé. Version 0.4.1 bêta. Nouveau en 0.4 : vos propres presets (enregistrés depuis l'app Mac ou nommés sur la MPC), marqués « * » dans la liste.
+Jouer des **instruments Audio Unit hébergés sur un Mac** depuis une **MPC Akai** (testé sur Live III). Une petite app Mac héberge l'AU ; un plugin MPC lui envoie le MIDI et les mouvements de potards par le réseau et rejoue l'audio renvoyé. Version 0.5.0 bêta. Nouveau en 0.4 : vos propres presets (enregistrés depuis l'app Mac ou nommés sur la MPC), marqués « * » dans la liste.
 
 English version: [README.md](README.md)
 
@@ -13,7 +13,7 @@ English version: [README.md](README.md)
 - Le plugin est l'horloge. Chaque bloc audio est découpé en tranches de 128 échantillons au plus ; chaque tranche est une requête UDP (MIDI, potards, tempo). Le Mac calcule et renvoie de l'audio stéréo.
 - Le plugin rejoue ce qui est revenu il y a « Buffer » ms (6 à 192 ms). Le buffer est la latence acceptée : plus il est bas, plus le réseau doit être régulier.
 - L'app Mac s'annonce par un message UDP (port 47601) ; contrôle et audio passent par le port 47600. Si la détection échoue, mettre l'adresse IP du Mac dans `Content/bridge-host.txt` (dossier du plugin).
-- Presets, favoris (étoiles), recherche et tri sont disponibles sur l'écran de la MPC ; l'app Mac a la même liste et peut aussi charger un instrument sur la MPC.
+- Presets, favoris (étoiles), recherche et tri sont disponibles sur l'écran de la MPC (la loupe ouvre un clavier à l'écran par-dessus la liste, DONE le referme) ; l'app Mac a la même liste et peut aussi charger un instrument sur la MPC.
 - **Vos propres presets :** enregistrez le son actuel de n'importe quel instrument sous un nom, depuis l'app Mac (« Save preset... ») ou depuis la MPC (nom tapé au clavier à l'écran, puis SAVE PRESET). Ce sont des états complets de l'instrument, stockés sur le Mac dans `~/Library/Application Support/AU Bridge/Presets/`, et ils apparaissent dans la liste de presets de l'instrument des deux côtés, marqués « * ». Utile pour les Audio Units dont les presets propres ne sont pas accessibles. Non stockés dans le projet MPC : ils restent sur ce Mac.
 
 ## Prérequis
@@ -35,7 +35,7 @@ La MPC n'expose pas d'interface réseau sur son USB-C par défaut. `usbnet/` con
 
 ## Installer le plugin sur la MPC
 
-1. Décompresser `releases/0.4.1-beta/AU-Bridge-0.4.1-beta-mpc.zip`.
+1. Décompresser `releases/0.5.0-beta/AU-Bridge-0.5.0-beta-mpc.zip`.
 2. Copier le dossier `Rafi - VST - AU Bridge` dans `VST2 Plugins` du stockage de la MPC, **plugin déchargé** (ne jamais remplacer les fichiers d'un plugin chargé).
 3. Redémarrer la MPC ou actualiser la liste, ajouter « AU Bridge » sur une piste instrument.
 4. Pour recompiler, voir « Compilation ».
