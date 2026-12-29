@@ -5,6 +5,8 @@ Play **Audio Unit instruments hosted on a Mac** from an **Akai MPC** (Live III t
 French version: [LISEZ-MOI.md](LISEZ-MOI.md)
 
 > **BETA SOFTWARE. Use at your own risk.** Read "Risks" and "Limits" before installing anything. Back up your MPC first.
+>
+> **Disclaimer.** This project installs a plugin on your MPC, an add-in that modifies the MPC's USB configuration at run time and runs a script as root, and an unsigned, non-notarized app on your Mac. It is provided "as is", without warranty of any kind (see the GPL-3.0-or-later license, sections 15 and 16). **The author is not responsible for any damage, data loss, crash, corruption of a drive or project, loss of warranty or support, or any other consequence of using it.** You are responsible for your backups and for what you install. This is an independent hobby project, not affiliated with, endorsed or supported by Akai Professional, inMusic, Apple or any Audio Unit vendor; their names are used only to say what the software works with. Do not ask Akai or inMusic for support on it.
 
 ## How it works
 
