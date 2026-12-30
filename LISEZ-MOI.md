@@ -28,7 +28,7 @@ Sans passer par le mode Controller, les instruments de votre Mac apparaissent **
 2. **MPC :** copiez le dossier `Rafi - VST - AU Bridge` dans `VST2 Plugins` (voir « Installer le plugin sur la MPC »), et installez l'add-in USB `usbnet` (voir « Add-in réseau USB » ; il faut un chargeur d'add-ins). Redémarrez la MPC et attendez environ deux minutes que le réseau USB démarre.
 3. **Câble :** reliez le port USB-C de la MPC au Mac. Le Mac affiche seul une nouvelle interface réseau, sans réglage.
 4. **MPC :** ajoutez « AU Bridge » sur une piste d'instrument. La page SOUND affiche « USB LINK » quand l'app Mac est trouvée (sinon elle passe en Wi-Fi).
-5. **Choisir l'instrument :** sélectionnez-le dans la liste (loupe = recherche, étoile = favori), puis **LOAD** (Q-Link 14). L'Audio Unit se charge sur le Mac, ses presets apparaissent sur la page PRESETS et ses paramètres sur les pages PARAMS.
+5. **Choisir l'instrument :** sélectionnez-le dans la liste (loupe = recherche, étoile = favori), puis **LOAD** (Q-Link 9). L'Audio Unit se charge sur le Mac, ses presets apparaissent sur la page PRESETS et ses paramètres sur les pages PARAMS.
 6. **Jouez** depuis les pads ou le clavier de la MPC. Sur la page LINK, réglez **Buffer** : 6 à 32 ms suffisent en USB (pas de latence audible lors de nos essais) ; en Wi-Fi, 64 ms ou plus (lors de nos essais ; délai nettement audible en jouant ; un réseau plus calme ou plus proche peut permettre un buffer plus bas).
 7. Enregistrez le projet MPC comme d'habitude : le plugin retient l'instrument et son état ; l'app Mac le recharge à l'ouverture du projet.
 
@@ -44,9 +44,11 @@ Sans câble USB, cela fonctionne en Wi-Fi (étapes 1, 2 sans l'add-in, 4 à 7), 
 
 ## Prérequis
 
-- MPC avec **External Plugin Support** activé (MPC OS 3.10.1 ou plus ; voir le [SDK Akai](https://github.com/inmusic-software/mpc-plugin-builder-sdk)). Testé uniquement sur **MPC Live III, MPC OS 3.11**. Non testé sur les autres modèles (XL, One, Gen1...). Le zip contient une version 32 bits pour les modèles Gen1 (MPC X, Live, Live II, One, Key, Force) ; elle compile mais **n'a jamais tourné sur une vraie MPC Gen1**, et l'add-in USB ci-dessous n'est pas porté pour elles (utiliser le Wi-Fi avec un buffer de 64 ms ou plus). Les retours de propriétaires Gen1 sont bienvenus.
+- MPC avec **External Plugin Support** activé (MPC OS 3.10.1 ou plus ; voir le [SDK Akai](https://github.com/inmusic-software/mpc-plugin-builder-sdk)). Testé sur **MPC Live III** (0.5.0) et **MPC XL** (0.5.1), toutes deux sous MPC OS 3.11. Non testé sur les autres modèles (One, Gen1...). Le zip contient une version 32 bits pour les modèles Gen1 (MPC X, Live, Live II, One, Key, Force) ; elle compile mais **n'a jamais tourné sur une vraie MPC Gen1**, et l'add-in USB ci-dessous n'est pas porté pour elles (utiliser le Wi-Fi avec un buffer de 64 ms ou plus). Les retours de propriétaires Gen1 sont bienvenus.
 - Un Mac Apple silicon (testé uniquement en arm64). Instruments **Audio Unit** seulement (pas d'effets, pas de VST3).
 - Un réseau entre les deux. **Le Wi-Fi fonctionne mais demande un grand buffer (64 ms ou plus dans nos essais, craquements à 32-48 ms).** Un **câble USB-C** donne une liaison réseau de quelques ms (buffer de 6 ms OK dans nos essais), mais il faut l'add-in ci-dessous.
+
+**MPC XL :** fonctionne comme sur la Live III, add-in USB compris (les 16 Q-Links de l'XL sont alignés ; les quatre premiers potards forment la première colonne de Q-Links : SELECT = potard 1, LOAD = potard 2). En USB, le réseau de l'XL utilise des adresses 192.168.155.x (l'app Mac et le plugin les reconnaissent comme un lien filaire). Testé par un seul utilisateur sur une seule XL.
 
 ## Add-in réseau USB (nécessaire pour la faible latence)
 
@@ -57,7 +59,7 @@ La MPC n'expose pas d'interface réseau sur son USB-C par défaut. `usbnet/` con
 - Installation (en SSH, root) : copier `usbnet.so` et `usbnet.sh` dans `/data/mpc-addins/usbnet/`. Désactiver : créer le fichier `/data/mpc-addins/usbnet/DISABLE`. Supprimer : effacer le dossier. Journal : `/tmp/usbnet.log`.
 - Compilation (sans libc) : `clang --target=aarch64-linux-gnu -ffreestanding -nostdlib -fuse-ld=lld -shared -fPIC -o usbnet.so usbnet.c`.
 - Le Mac voit alors une interface réseau « MPC » en 169.254.x.x, sans réglage. Le plugin passe seul du Wi-Fi à l'USB quand il voit le Mac par le câble.
-- Testé uniquement sur Live III. Le nom du contrôleur USB (`fc000000.usb`) et du gadget (`standalone`) dépendent du matériel ; sur un autre modèle le script peut échouer.
+- Testé sur Live III et XL (mêmes noms sur les deux). Le nom du contrôleur USB (`fc000000.usb`) et du gadget (`standalone`) dépendent du matériel ; sur un autre modèle le script peut échouer.
 
 ## Installer le plugin sur la MPC
 
@@ -87,7 +89,7 @@ Il faut le [SDK de plugins MPC](https://github.com/inmusic-software/mpc-plugin-b
 
 ## Risques
 
-- **Bêta, peu de tests.** Testé sur une Live III et un Mac, quelques heures en tout. Attendez-vous à des bogues.
+- **Bêta, peu de tests.** Testé sur une Live III, une XL et un Mac, quelques heures en tout. Attendez-vous à des bogues.
 - **L'add-in modifie la configuration USB de la MPC en cours de fonctionnement** et exécute un script en root. Ne l'installez pas si vous n'êtes pas à l'aise avec SSH et la suppression à la main. Le fichier `DISABLE` le neutralise si la MPC se comporte mal au démarrage.
 - Un plugin dans l'application MPC peut la faire planter et faire perdre un travail non sauvegardé. Sauvegardez le projet.
 - Remplacer les fichiers d'un plugin chargé peut faire planter la MPC. Déchargez d'abord. Sauvegardez la MPC avant toute manipulation (une corruption exFAT, sans lien établi, est survenue sur notre unité de test ; sa cause n'est pas établie).

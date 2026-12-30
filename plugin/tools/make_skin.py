@@ -160,12 +160,12 @@ def build(out):
     for nm, t, w, x, col in [("Rescan", "RESCAN", 150, 23, GY), ("Unload", "UNLOAD", 150, 183, GY)]:
         S.img("btn_%s_on.png" % nm, chip(t, True, w, 48, col, 18)); S.img("btn_%s_off.png" % nm, chip(t, False, w, 48, col, 18))
         E.append(button(P(nm), "btn_%s_on.png" % nm, "btn_%s_off.png" % nm, (x, 565, w, 48)))
-    S.img("load_on.png", load_btn("LOAD  (Q-LINK 14)", True, 307, 48, ACC)); S.img("load_off.png", load_btn("LOAD  (Q-LINK 14)", False, 307, 48, ACC))
+    S.img("load_on.png", load_btn("LOAD  (Q-LINK 9)", True, 307, 48, ACC)); S.img("load_off.png", load_btn("LOAD  (Q-LINK 9)", False, 307, 48, ACC))
     E += [button(P("Load"), "load_on.png", "load_off.png", (493, 565, 307, 48)), button(P("Open Search Inst"), "ic_loupe_on.png", "ic_loupe_off.png", (815, 565, 80, 48)),
           button(P("Page Up"), "arL_on.png", "arL_off.png", (985, 565, 48, 48)), label("Value", P("Page Up"), (1038, 565, 170, 48), 22, hexa(TX), "horizontallyCentred verticallyCentred"),
           button(P("Page Down"), "arR_on.png", "arR_off.png", (1209, 565, 48, 48))]
     E = gate(E, 0) + gate(EK, 1)
-    S.tab("SOUND", 0, 0, "bg_sound.png", E, {13: P("QL Selection"), 14: P("Load")}, [], "Column")
+    S.tab("SOUND", 0, 0, "bg_sound.png", E, {13: P("QL Selection"), 9: P("Load")}, [], "Column")
 
     # ---------------------------------------------------------------- PRESETS
     def d_pre(d):
