@@ -1,6 +1,6 @@
 # AU Bridge (beta)
 
-Play **Audio Unit instruments hosted on a Mac** from an **Akai MPC** (Live III tested). A small Mac app hosts the AU; an MPC plugin sends it MIDI and knob changes over the network and plays back the audio that returns. Version 0.5.0 beta. New in 0.4: your own presets (saved from the Mac app or typed on the MPC) listed with a "* " prefix.
+Play **Audio Unit instruments hosted on a Mac** from an **Akai MPC** (Live III and XL tested). A small Mac app hosts the AU; an MPC plugin sends it MIDI and knob changes over the network and plays back the audio that returns. Version 0.5.0 beta. New in 0.4: your own presets (saved from the Mac app or typed on the MPC) listed with a "* " prefix.
 
 French version: [LISEZ-MOI.md](LISEZ-MOI.md)
 
@@ -42,9 +42,11 @@ Without the USB cable it works over Wi-Fi (steps 1, 2 without the add-in, 4 to 7
 
 ## Requirements
 
-- MPC with **External Plugin Support** enabled (MPC OS 3.10.1 or later; see the [Akai MPC Plugin SDK](https://github.com/inmusic-software/mpc-plugin-builder-sdk)). Tested only on an **MPC Live III, MPC OS 3.11**. Not tested on any other MPC (XL, One, Gen1 ...). The zip contains a 32-bit build for the Gen1 models (MPC X, Live, Live II, One, Key, Force); it compiles but has **never been run on a real Gen1 MPC**, and the USB add-in below is not ported to them (use Wi-Fi with a buffer of 64 ms or more). Reports from Gen1 owners are welcome.
+- MPC with **External Plugin Support** enabled (MPC OS 3.10.1 or later; see the [Akai MPC Plugin SDK](https://github.com/inmusic-software/mpc-plugin-builder-sdk)). Tested on an **MPC Live III** (0.5.0) and an **MPC XL** (0.5.1), both on MPC OS 3.11. Not tested on any other MPC (One, Gen1 ...). The zip contains a 32-bit build for the Gen1 models (MPC X, Live, Live II, One, Key, Force); it compiles but has **never been run on a real Gen1 MPC**, and the USB add-in below is not ported to them (use Wi-Fi with a buffer of 64 ms or more). Reports from Gen1 owners are welcome.
 - A Mac with Apple silicon. Tested only on an arm64 Mac. Audio Unit **instruments** only (no effects, no VST3).
 - A network between both. **Wi-Fi works but needs a large buffer (64 ms or more in our tests, crackles at 32 to 48 ms).** A **USB-C cable** gives a network link with a few ms latency (buffer 6 ms worked in our tests), but it needs the add-in below.
+
+**MPC XL:** works as on the Live III, including the USB add-in below (the XL's 16 Q-Links are in one row; the first four knobs are the first Q-Link column, so SELECT is knob 1 and LOAD is knob 2). Over USB the XL's USB network uses addresses 192.168.155.x (the Mac app and the plugin recognise them as a wired link). Tested by one user on one XL.
 
 ## USB network add-in (needed for low latency)
 
@@ -55,7 +57,7 @@ The MPC does not expose a network interface on its USB-C port by default. `usbne
 - Install (by SSH, root, no password on the MPC in our setup): copy `usbnet.so` and `usbnet.sh` to `/data/mpc-addins/usbnet/`. Disable: create the file `/data/mpc-addins/usbnet/DISABLE`. Remove: delete the folder. Log: `/tmp/usbnet.log`.
 - Build from source (no libc): `clang --target=aarch64-linux-gnu -ffreestanding -nostdlib -fuse-ld=lld -shared -fPIC -o usbnet.so usbnet.c`.
 - The Mac then shows a "MPC" network interface with a 169.254.x.x address: no setting needed. The plugin switches from Wi-Fi to USB by itself when it sees the wired Mac.
-- Tested only on a Live III. The USB controller name (`fc000000.usb`) and the gadget name (`standalone`) are hardware-specific; on other models the script may fail.
+- Tested on a Live III and an XL (same names on both). The USB controller name (`fc000000.usb`) and the gadget name (`standalone`) are hardware-specific; on other models the script may fail.
 
 ## Install the plugin on the MPC
 
@@ -85,7 +87,7 @@ You need the [MPC Plugin SDK](https://github.com/inmusic-software/mpc-plugin-bui
 
 ## Risks
 
-- **Beta, short test history.** Tested on one Live III and one Mac, a few hours in total. Expect bugs.
+- **Beta, short test history.** Tested on one Live III, one XL and one Mac, a few hours in total. Expect bugs.
 - **The add-in changes the MPC's USB configuration at runtime** and runs a script as root. Do not install it if you are not comfortable with SSH and with removing it by hand. Keep the `DISABLE` file option in mind if the MPC behaves strangely at boot.
 - A plugin running inside the MPC application can crash it and lose unsaved work. Save your project.
 - Replacing files of a plugin that is loaded can crash the MPC. Unload first. Back up the MPC before any manual change (an unrelated exFAT corruption happened on our test unit; its cause was not established).
