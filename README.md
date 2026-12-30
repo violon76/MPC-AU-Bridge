@@ -15,7 +15,7 @@ French version: [LISEZ-MOI.md](LISEZ-MOI.md)
 3. **Cable:** connect the MPC's USB-C port to the Mac. The Mac shows a new network interface by itself; no setting is needed.
 4. **MPC:** add "AU Bridge" on an instrument track. The SOUND page shows "USB LINK" when the Mac app is found (otherwise it falls back to Wi-Fi).
 5. **Choose the instrument:** pick one in the list (loupe = search, star = favourite), press **LOAD** (Q-Link 14). The Audio Unit is loaded on the Mac, its presets appear on the PRESETS page, its parameters on the PARAMS pages.
-6. **Play** from the MPC pads or keyboard. On the LINK page, set **Buffer**: 6 to 32 ms is enough over USB; over Wi-Fi use 64 ms or more (expect a clearly audible delay in that case).
+6. **Play** from the MPC pads or keyboard. On the LINK page, set **Buffer**: 6 to 32 ms is enough over USB (no audible latency in our tests); over Wi-Fi use 64 ms or more (expect a clearly audible delay in that case).
 7. Save your MPC project as usual: the plugin remembers the instrument and its state; the Mac app reloads it when the project opens.
 
 Without the USB cable it works over Wi-Fi (steps 1, 2 without the add-in, 4 to 7), with higher latency.

@@ -17,7 +17,7 @@ Mode d'emploi complet : [docs/MODE-D-EMPLOI-AU-Bridge.pdf](docs/MODE-D-EMPLOI-AU
 3. **Câble :** reliez le port USB-C de la MPC au Mac. Le Mac affiche seul une nouvelle interface réseau, sans réglage.
 4. **MPC :** ajoutez « AU Bridge » sur une piste d'instrument. La page SOUND affiche « USB LINK » quand l'app Mac est trouvée (sinon elle passe en Wi-Fi).
 5. **Choisir l'instrument :** sélectionnez-le dans la liste (loupe = recherche, étoile = favori), puis **LOAD** (Q-Link 14). L'Audio Unit se charge sur le Mac, ses presets apparaissent sur la page PRESETS et ses paramètres sur les pages PARAMS.
-6. **Jouez** depuis les pads ou le clavier de la MPC. Sur la page LINK, réglez **Buffer** : 6 à 32 ms suffisent en USB ; en Wi-Fi, 64 ms ou plus (attendez-vous alors à une latence nettement audible).
+6. **Jouez** depuis les pads ou le clavier de la MPC. Sur la page LINK, réglez **Buffer** : 6 à 32 ms suffisent en USB (pas de latence audible lors de nos essais) ; en Wi-Fi, 64 ms ou plus (attendez-vous alors à une latence nettement audible).
 7. Enregistrez le projet MPC comme d'habitude : le plugin retient l'instrument et son état ; l'app Mac le recharge à l'ouverture du projet.
 
 Sans câble USB, cela fonctionne en Wi-Fi (étapes 1, 2 sans l'add-in, 4 à 7), avec plus de latence.
