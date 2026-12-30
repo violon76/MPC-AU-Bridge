@@ -14,7 +14,7 @@ Sans passer par le mode Controller, les instruments de votre Mac apparaissent **
 - **Recherche et favoris des deux côtés :** la liste des instruments (recherche au clavier à l'écran, tri, étoiles, « favoris seulement ») existe sur l'écran de la MPC et dans l'app Mac, et les favoris sont partagés.
 - **Presets :** vous pouvez **enregistrer vos propres presets** (l'état complet de l'instrument) depuis la MPC ou depuis l'app Mac ; ils apparaissent en tête de la liste des presets des deux côtés, repérés par « * ».
 - **Les presets d'origine de l'Audio Unit** s'affichent dans la page PRESETS **seulement si le fabricant les expose au système** ; beaucoup ne le font pas. Dans ce cas, choisissez le preset sur le Mac, dans la fenêtre du plugin (« Show window » dans l'app Mac), puis enregistrez-le comme « vos propres presets » pour le rappeler ensuite depuis la MPC.
-- Avec un **câble USB-C** (et l'add-in ci-dessous), la latence est de quelques ms ; en Wi-Fi elle est nettement audible.
+- Avec un **câble USB-C** (et l'add-in ci-dessous), la latence est de quelques ms ; en Wi-Fi elle dépend de la qualité du réseau : lors de nos essais, il a fallu 64 ms, ce qui est nettement audible en jouant (un meilleur réseau peut permettre moins ; non mesuré).
 
 > **LOGICIEL BÊTA. À utiliser à vos risques.** Lisez « Risques » et « Limites » avant toute installation. Sauvegardez la MPC d'abord.
 >
@@ -27,7 +27,7 @@ Sans passer par le mode Controller, les instruments de votre Mac apparaissent **
 3. **Câble :** reliez le port USB-C de la MPC au Mac. Le Mac affiche seul une nouvelle interface réseau, sans réglage.
 4. **MPC :** ajoutez « AU Bridge » sur une piste d'instrument. La page SOUND affiche « USB LINK » quand l'app Mac est trouvée (sinon elle passe en Wi-Fi).
 5. **Choisir l'instrument :** sélectionnez-le dans la liste (loupe = recherche, étoile = favori), puis **LOAD** (Q-Link 14). L'Audio Unit se charge sur le Mac, ses presets apparaissent sur la page PRESETS et ses paramètres sur les pages PARAMS.
-6. **Jouez** depuis les pads ou le clavier de la MPC. Sur la page LINK, réglez **Buffer** : 6 à 32 ms suffisent en USB (pas de latence audible lors de nos essais) ; en Wi-Fi, 64 ms ou plus (attendez-vous alors à une latence nettement audible).
+6. **Jouez** depuis les pads ou le clavier de la MPC. Sur la page LINK, réglez **Buffer** : 6 à 32 ms suffisent en USB (pas de latence audible lors de nos essais) ; en Wi-Fi, 64 ms ou plus (lors de nos essais ; délai nettement audible en jouant ; un réseau plus calme ou plus proche peut permettre un buffer plus bas).
 7. Enregistrez le projet MPC comme d'habitude : le plugin retient l'instrument et son état ; l'app Mac le recharge à l'ouverture du projet.
 
 Sans câble USB, cela fonctionne en Wi-Fi (étapes 1, 2 sans l'add-in, 4 à 7), avec plus de latence.

@@ -12,7 +12,7 @@ Without going through Controller mode, the instruments of your Mac appear **insi
 - **Search and favourites on both sides:** the instrument list (search with the on-screen keyboard, sort, stars, "favourites only") exists on the MPC screen and in the Mac app, and favourites are shared.
 - **Presets:** you can **save your own presets** (the full state of the instrument) from the MPC or from the Mac app, and they appear first in the preset list on both sides, marked with "* ".
 - **The Audio Unit's original presets** are shown in the PRESETS page **only if the manufacturer exposes them to the system**; many do not. In that case, choose the preset on the Mac, in the plugin's own window ("Show window" in the Mac app), and use "your own presets" to recall it from the MPC afterwards.
-- Over a **USB-C cable** (with the add-in below) the latency is a few ms; over Wi-Fi it is clearly audible.
+- Over a **USB-C cable** (with the add-in below) the latency is a few ms; over Wi-Fi it depends on the quality of your network: in our tests 64 ms were needed, which is clearly audible when playing (a better network may allow less; it was not measured).
 
 > **BETA SOFTWARE. Use at your own risk.** Read "Risks" and "Limits" before installing anything. Back up your MPC first.
 >
@@ -25,7 +25,7 @@ Without going through Controller mode, the instruments of your Mac appear **insi
 3. **Cable:** connect the MPC's USB-C port to the Mac. The Mac shows a new network interface by itself; no setting is needed.
 4. **MPC:** add "AU Bridge" on an instrument track. The SOUND page shows "USB LINK" when the Mac app is found (otherwise it falls back to Wi-Fi).
 5. **Choose the instrument:** pick one in the list (loupe = search, star = favourite), press **LOAD** (Q-Link 14). The Audio Unit is loaded on the Mac, its presets appear on the PRESETS page, its parameters on the PARAMS pages.
-6. **Play** from the MPC pads or keyboard. On the LINK page, set **Buffer**: 6 to 32 ms is enough over USB (no audible latency in our tests); over Wi-Fi use 64 ms or more (expect a clearly audible delay in that case).
+6. **Play** from the MPC pads or keyboard. On the LINK page, set **Buffer**: 6 to 32 ms is enough over USB (no audible latency in our tests); over Wi-Fi use 64 ms or more (in our tests; a delay clearly audible when playing; a quieter, closer or wired-backed network may allow a lower buffer).
 7. Save your MPC project as usual: the plugin remembers the instrument and its state; the Mac app reloads it when the project opens.
 
 Without the USB cable it works over Wi-Fi (steps 1, 2 without the add-in, 4 to 7), with higher latency.
