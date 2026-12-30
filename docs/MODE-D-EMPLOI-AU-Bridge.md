@@ -70,7 +70,7 @@ Les pages sont sur les touches de fonction : **SOUND**, **PRESETS**, **PARAMS 1 
 
 ## 6.1 SOUND : choisir l'instrument
 
-- La liste affiche 8 instruments par page, avec leur marque. Touchez une ligne pour la sélectionner. **LOAD** (ou la **Q-Link 14**) charge l'instrument sélectionné.
+- La liste affiche 8 instruments par page, avec leur marque. Touchez une ligne pour la sélectionner. **LOAD** (ou la **Q-Link 9**) charge l'instrument sélectionné.
 - L'**étoile** à gauche d'une ligne la met en favori. **FAVS ONLY** n'affiche que les favoris.
 - **RESCAN** relit la liste des Audio Units du Mac. **UNLOAD** décharge l'instrument.
 - Les flèches en bas à droite changent de page.

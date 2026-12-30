@@ -28,7 +28,7 @@ Sans passer par le mode Controller, les instruments de votre Mac apparaissent **
 2. **MPC :** copiez le dossier `Rafi - VST - AU Bridge` dans `VST2 Plugins` (voir « Installer le plugin sur la MPC »), et installez l'add-in USB `usbnet` (voir « Add-in réseau USB » ; il faut un chargeur d'add-ins). Redémarrez la MPC et attendez environ deux minutes que le réseau USB démarre.
 3. **Câble :** reliez le port USB-C de la MPC au Mac. Le Mac affiche seul une nouvelle interface réseau, sans réglage.
 4. **MPC :** ajoutez « AU Bridge » sur une piste d'instrument. La page SOUND affiche « USB LINK » quand l'app Mac est trouvée (sinon elle passe en Wi-Fi).
-5. **Choisir l'instrument :** sélectionnez-le dans la liste (loupe = recherche, étoile = favori), puis **LOAD** (Q-Link 14). L'Audio Unit se charge sur le Mac, ses presets apparaissent sur la page PRESETS et ses paramètres sur les pages PARAMS.
+5. **Choisir l'instrument :** sélectionnez-le dans la liste (loupe = recherche, étoile = favori), puis **LOAD** (Q-Link 9). L'Audio Unit se charge sur le Mac, ses presets apparaissent sur la page PRESETS et ses paramètres sur les pages PARAMS.
 6. **Jouez** depuis les pads ou le clavier de la MPC. Sur la page LINK, réglez **Buffer** : 6 à 32 ms suffisent en USB (pas de latence audible lors de nos essais) ; en Wi-Fi, 64 ms ou plus (lors de nos essais ; délai nettement audible en jouant ; un réseau plus calme ou plus proche peut permettre un buffer plus bas).
 7. Enregistrez le projet MPC comme d'habitude : le plugin retient l'instrument et son état ; l'app Mac le recharge à l'ouverture du projet.
 
