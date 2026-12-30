@@ -4,6 +4,16 @@ Play **Audio Unit instruments hosted on a Mac** from an **Akai MPC** (Live III t
 
 French version: [LISEZ-MOI.md](LISEZ-MOI.md)
 
+## What it does
+
+Without going through Controller mode, the instruments of your Mac appear **inside the MPC** as a normal plugin on a track:
+
+- **Parameters:** the Audio Unit's parameters are on the PARAMS pages (4 pages of 16 knobs, 4 Q-Links per column) and can be edited with the Q-Links or on the touch screen, as in Controller mode. Names and values come from the Audio Unit.
+- **Search and favourites on both sides:** the instrument list (search with the on-screen keyboard, sort, stars, "favourites only") exists on the MPC screen and in the Mac app, and favourites are shared.
+- **Presets:** you can **save your own presets** (the full state of the instrument) from the MPC or from the Mac app, and they appear first in the preset list on both sides, marked with "* ".
+- **The Audio Unit's original presets** are shown in the PRESETS page **only if the manufacturer exposes them to the system**; many do not. In that case, choose the preset on the Mac, in the plugin's own window ("Show window" in the Mac app), and use "your own presets" to recall it from the MPC afterwards.
+- Over a **USB-C cable** (with the add-in below) the latency is a few ms; over Wi-Fi it is clearly audible.
+
 > **BETA SOFTWARE. Use at your own risk.** Read "Risks" and "Limits" before installing anything. Back up your MPC first.
 >
 > **Disclaimer.** This project installs a plugin on your MPC, an add-in that modifies the MPC's USB configuration at run time and runs a script as root, and an unsigned, non-notarized app on your Mac. It is provided "as is", without warranty of any kind (see the GPL-3.0-or-later license, sections 15 and 16). **The author is not responsible for any damage, data loss, crash, corruption of a drive or project, loss of warranty or support, or any other consequence of using it.** You are responsible for your backups and for what you install. **By installing or using any part of this project you acknowledge that you do so knowingly, that you have read these warnings, and that you accept the risks; the author cannot be held responsible.** This is an independent hobby project, not affiliated with, endorsed or supported by Akai Professional, inMusic, Apple or any Audio Unit vendor; their names are used only to say what the software works with. Do not ask Akai or inMusic for support on it.

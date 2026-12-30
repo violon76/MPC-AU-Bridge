@@ -6,6 +6,16 @@ English version: [README.md](README.md)
 
 Mode d'emploi complet : [docs/MODE-D-EMPLOI-AU-Bridge.pdf](docs/MODE-D-EMPLOI-AU-Bridge.pdf)
 
+## Ce que ça fait
+
+Sans passer par le mode Controller, les instruments de votre Mac apparaissent **dans la MPC** comme un plugin ordinaire sur une piste :
+
+- **Paramètres :** les paramètres de l'Audio Unit sont sur les pages PARAMS (4 pages de 16 boutons, 4 Q-Links par colonne) et se modifient aux Q-Links ou sur l'écran tactile, comme en mode Controller. Les noms et valeurs viennent de l'Audio Unit.
+- **Recherche et favoris des deux côtés :** la liste des instruments (recherche au clavier à l'écran, tri, étoiles, « favoris seulement ») existe sur l'écran de la MPC et dans l'app Mac, et les favoris sont partagés.
+- **Presets :** vous pouvez **enregistrer vos propres presets** (l'état complet de l'instrument) depuis la MPC ou depuis l'app Mac ; ils apparaissent en tête de la liste des presets des deux côtés, repérés par « * ».
+- **Les presets d'origine de l'Audio Unit** s'affichent dans la page PRESETS **seulement si le fabricant les expose au système** ; beaucoup ne le font pas. Dans ce cas, choisissez le preset sur le Mac, dans la fenêtre du plugin (« Show window » dans l'app Mac), puis enregistrez-le comme « vos propres presets » pour le rappeler ensuite depuis la MPC.
+- Avec un **câble USB-C** (et l'add-in ci-dessous), la latence est de quelques ms ; en Wi-Fi elle est nettement audible.
+
 > **LOGICIEL BÊTA. À utiliser à vos risques.** Lisez « Risques » et « Limites » avant toute installation. Sauvegardez la MPC d'abord.
 >
 > **Avertissement.** Ce projet installe un plugin sur votre MPC, un add-in qui modifie la configuration USB de la MPC en cours de fonctionnement et exécute un script en root, et une app Mac non signée et non notarisée. Il est fourni « en l'état », sans garantie d'aucune sorte (voir la licence GPL-3.0-or-later, articles 15 et 16). **L'auteur ne peut être tenu responsable d'aucun dommage, perte de données, plantage, corruption d'un disque ou d'un projet, perte de garantie ou de support, ni d'aucune autre conséquence de son utilisation.** Vous êtes responsable de vos sauvegardes et de ce que vous installez. **En installant ou en utilisant une partie de ce projet, vous reconnaissez le faire en connaissance de cause, avoir lu ces avertissements et en accepter les risques ; l'auteur ne peut être tenu responsable.** C'est un projet personnel indépendant, sans lien avec Akai Professional, inMusic, Apple ou un éditeur d'Audio Units, qui ne le soutiennent pas ; leurs noms servent seulement à indiquer ce avec quoi le logiciel fonctionne. Ne demandez pas de support à Akai ou inMusic pour ce logiciel.
