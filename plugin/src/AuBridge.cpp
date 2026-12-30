@@ -257,6 +257,7 @@ public:
         if (i == P_LINK) { std::string v; linkTexts(out, v); return true; }
         if (i == P_SELINFO) { const int p = selPos(); out = p >= 0 ? std::to_string(p + 1) + " / " + std::to_string(auView_.size()) : "- / " + std::to_string(auView_.size()); return true; }
         if (i == P_PSELINFO) { const int p = preSelPos(); out = p >= 0 ? std::to_string(p + 1) + " / " + std::to_string(preView_.size()) : "- / " + std::to_string(preView_.size()); return true; }
+        if (i == P_QLSEL || i == P_QLPRE) { out = "Select"; return true; }
         if ((i >= P_STAR0 && i < P_STAR0 + 16) || i == P_CURSOR || i == P_PCURSOR || i == P_QLSEL || i == P_QLPRE || i == P_FAVONLY || i == P_PFAVONLY) { out = ""; return true; }
         if (i >= P_DIAG0 && i < P_DIAG0 + 10) { out = diag_[size_t(i - P_DIAG0)]; return true; }
         if (i == P_STATUS) { out = status_; return true; }
