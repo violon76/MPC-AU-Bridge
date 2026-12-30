@@ -186,7 +186,7 @@ static std::string lower(std::string s) { for (auto& c : s) c = (char)tolower((u
     {
         [s appendFormat:@"%-15s  %-26s  %llu chunks   gaps %llu   late %llu   render %4.0f us (max %5.0f)   load %3.0f %%\n", x.peer.c_str(), x.au.empty() ? "(no instrument)" : x.au.c_str(),
             (unsigned long long)x.chunks, (unsigned long long)x.gaps, (unsigned long long)x.late, x.avgRenderUs, x.maxRenderUs, x.load * 100.0];
-        if (x.peer.rfind("169.254.", 0) == 0 || x.peer.rfind("10.77.", 0) == 0) wired = true;
+        if (x.peer.rfind("169.254.", 0) == 0 || x.peer.rfind("10.77.", 0) == 0 || x.peer.rfind("192.168.155.", 0) == 0) wired = true;
         [pick_ addItemWithTitle:[NSString stringWithFormat:@"%s  (%s)", x.peer.c_str(), x.au.empty() ? "no instrument" : x.au.c_str()]]; ids_.push_back(x.session);
         if (newLoaded.empty()) newLoaded = x.auId;
     }

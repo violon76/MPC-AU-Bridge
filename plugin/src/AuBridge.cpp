@@ -488,7 +488,7 @@ private:
     }
     void sendAll(int fd, const std::string& s) { size_t o = 0; while (o < s.size()) { ssize_t k = send(fd, s.data() + o, s.size() - o, MSG_NOSIGNAL); if (k <= 0) { if (errno == EINTR) continue; return; } o += (size_t)k; } }
     void post(const std::string& c) { std::lock_guard<std::mutex> l(cmdMu_); cmdq_.push_back(c); }
-    static bool isWired(const std::string& ip) { return ip.rfind("169.254.", 0) == 0 || ip.rfind("10.77.", 0) == 0; }
+    static bool isWired(const std::string& ip) { return ip.rfind("169.254.", 0) == 0 || ip.rfind("10.77.", 0) == 0 || ip.rfind("192.168.155.", 0) == 0; }
     // text of the link banner (called with mu_ held): name <= 31 chars, value <= 31 chars
     void linkTexts(std::string& n, std::string& v) const
     {

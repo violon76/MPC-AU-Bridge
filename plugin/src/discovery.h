@@ -42,8 +42,8 @@ public:
             if (m.manual) { out = m; return true; }
             if (t - m.seen >= 30.0) continue;
             // a wired (USB network) address beats Wi-Fi: lower and steadier latency
-            const bool wired = m.ip.rfind("169.254.", 0) == 0 || m.ip.rfind("10.77.", 0) == 0;
-            const bool outWired = have && (out.ip.rfind("169.254.", 0) == 0 || out.ip.rfind("10.77.", 0) == 0);
+            const bool wired = m.ip.rfind("169.254.", 0) == 0 || m.ip.rfind("10.77.", 0) == 0 || m.ip.rfind("192.168.155.", 0) == 0;
+            const bool outWired = have && (out.ip.rfind("169.254.", 0) == 0 || out.ip.rfind("10.77.", 0) == 0 || out.ip.rfind("192.168.155.", 0) == 0);
             if (!have || (wired && !outWired) || (wired == outWired && m.seen > out.seen)) { out = m; have = true; }
         }
         return have;
