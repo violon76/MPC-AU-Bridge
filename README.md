@@ -4,6 +4,8 @@ Play **Audio Unit instruments hosted on a Mac** from an **Akai MPC** (Live III t
 
 French version: [LISEZ-MOI.md](LISEZ-MOI.md)
 
+![AU Bridge on the MPC: instrument list with search, stars and presets (drawn preview with invented instrument names)](docs/screenshot.png)
+
 ## What it does
 
 Without going through Controller mode, the instruments of your Mac appear **inside the MPC** as a normal plugin on a track:

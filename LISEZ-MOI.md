@@ -6,6 +6,8 @@ English version: [README.md](README.md)
 
 Mode d'emploi complet : [docs/MODE-D-EMPLOI-AU-Bridge.pdf](docs/MODE-D-EMPLOI-AU-Bridge.pdf)
 
+![AU Bridge sur la MPC : liste des instruments avec recherche, étoiles et presets (aperçu dessiné, noms d'instruments inventés)](docs/screenshot.png)
+
 ## Ce que ça fait
 
 Sans passer par le mode Controller, les instruments de votre Mac apparaissent **dans la MPC** comme un plugin ordinaire sur une piste :
