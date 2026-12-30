@@ -8,6 +8,18 @@ French version: [LISEZ-MOI.md](LISEZ-MOI.md)
 >
 > **Disclaimer.** This project installs a plugin on your MPC, an add-in that modifies the MPC's USB configuration at run time and runs a script as root, and an unsigned, non-notarized app on your Mac. It is provided "as is", without warranty of any kind (see the GPL-3.0-or-later license, sections 15 and 16). **The author is not responsible for any damage, data loss, crash, corruption of a drive or project, loss of warranty or support, or any other consequence of using it.** You are responsible for your backups and for what you install. **By installing or using any part of this project you acknowledge that you do so knowingly, that you have read these warnings, and that you accept the risks; the author cannot be held responsible.** This is an independent hobby project, not affiliated with, endorsed or supported by Akai Professional, inMusic, Apple or any Audio Unit vendor; their names are used only to say what the software works with. Do not ask Akai or inMusic for support on it.
 
+## Quick start: play a Mac Audio Unit on the MPC over USB
+
+1. **Mac:** build and open the AU Bridge app (see "Install the Mac app"). Leave it running.
+2. **MPC:** copy the plugin folder `Rafi - VST - AU Bridge` into `VST2 Plugins` (see "Install the plugin on the MPC"), and install the USB add-in `usbnet` (see "USB network add-in"; it needs an add-in loader). Restart the MPC and wait about two minutes for the USB network to come up.
+3. **Cable:** connect the MPC's USB-C port to the Mac. The Mac shows a new network interface by itself; no setting is needed.
+4. **MPC:** add "AU Bridge" on an instrument track. The SOUND page shows "USB LINK" when the Mac app is found (otherwise it falls back to Wi-Fi).
+5. **Choose the instrument:** pick one in the list (loupe = search, star = favourite), press **LOAD** (Q-Link 14). The Audio Unit is loaded on the Mac, its presets appear on the PRESETS page, its parameters on the PARAMS pages.
+6. **Play** from the MPC pads or keyboard. On the LINK page, set **Buffer**: 6 to 32 ms is enough over USB; over Wi-Fi use 64 ms or more.
+7. Save your MPC project as usual: the plugin remembers the instrument and its state; the Mac app reloads it when the project opens.
+
+Without the USB cable it works over Wi-Fi (steps 1, 2 without the add-in, 4 to 7), with higher latency.
+
 ## How it works
 
 - The plugin is the clock. Each audio block is cut into chunks of at most 128 frames; each chunk is one UDP request (MIDI, knob changes, tempo). The Mac renders and answers with stereo float audio.

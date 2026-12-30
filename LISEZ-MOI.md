@@ -10,6 +10,18 @@ Mode d'emploi complet : [docs/MODE-D-EMPLOI-AU-Bridge.pdf](docs/MODE-D-EMPLOI-AU
 >
 > **Avertissement.** Ce projet installe un plugin sur votre MPC, un add-in qui modifie la configuration USB de la MPC en cours de fonctionnement et exécute un script en root, et une app Mac non signée et non notarisée. Il est fourni « en l'état », sans garantie d'aucune sorte (voir la licence GPL-3.0-or-later, articles 15 et 16). **L'auteur ne peut être tenu responsable d'aucun dommage, perte de données, plantage, corruption d'un disque ou d'un projet, perte de garantie ou de support, ni d'aucune autre conséquence de son utilisation.** Vous êtes responsable de vos sauvegardes et de ce que vous installez. **En installant ou en utilisant une partie de ce projet, vous reconnaissez le faire en connaissance de cause, avoir lu ces avertissements et en accepter les risques ; l'auteur ne peut être tenu responsable.** C'est un projet personnel indépendant, sans lien avec Akai Professional, inMusic, Apple ou un éditeur d'Audio Units, qui ne le soutiennent pas ; leurs noms servent seulement à indiquer ce avec quoi le logiciel fonctionne. Ne demandez pas de support à Akai ou inMusic pour ce logiciel.
 
+## Démarrage rapide : jouer un Audio Unit du Mac sur la MPC en USB
+
+1. **Mac :** compilez puis ouvrez l'app AU Bridge (voir « Installer l'app Mac »). Laissez-la ouverte.
+2. **MPC :** copiez le dossier `Rafi - VST - AU Bridge` dans `VST2 Plugins` (voir « Installer le plugin sur la MPC »), et installez l'add-in USB `usbnet` (voir « Add-in réseau USB » ; il faut un chargeur d'add-ins). Redémarrez la MPC et attendez environ deux minutes que le réseau USB démarre.
+3. **Câble :** reliez le port USB-C de la MPC au Mac. Le Mac affiche seul une nouvelle interface réseau, sans réglage.
+4. **MPC :** ajoutez « AU Bridge » sur une piste d'instrument. La page SOUND affiche « USB LINK » quand l'app Mac est trouvée (sinon elle passe en Wi-Fi).
+5. **Choisir l'instrument :** sélectionnez-le dans la liste (loupe = recherche, étoile = favori), puis **LOAD** (Q-Link 14). L'Audio Unit se charge sur le Mac, ses presets apparaissent sur la page PRESETS et ses paramètres sur les pages PARAMS.
+6. **Jouez** depuis les pads ou le clavier de la MPC. Sur la page LINK, réglez **Buffer** : 6 à 32 ms suffisent en USB ; en Wi-Fi, 64 ms ou plus.
+7. Enregistrez le projet MPC comme d'habitude : le plugin retient l'instrument et son état ; l'app Mac le recharge à l'ouverture du projet.
+
+Sans câble USB, cela fonctionne en Wi-Fi (étapes 1, 2 sans l'add-in, 4 à 7), avec plus de latence.
+
 ## Principe
 
 - Le plugin est l'horloge. Chaque bloc audio est découpé en tranches de 128 échantillons au plus ; chaque tranche est une requête UDP (MIDI, potards, tempo). Le Mac calcule et renvoie de l'audio stéréo.
