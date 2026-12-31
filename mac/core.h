@@ -100,6 +100,8 @@ private:
     void delayLoop();
     void log(const std::string& m) { if (o_.log) o_.log(m); }
     std::string statePath(const std::string& token) const { return o_.stateDir + "/" + token + ".plist"; }
+    // last state of each instrument (kept when the track switches to another instrument, restored when it is called again)
+    std::string lastStatePath(const std::string& auId) const { std::string n; for (char c : auId) n += (isalnum((unsigned char)c) || c == '-' || c == '_') ? c : '_'; return o_.stateDir + "/last-" + n + ".plist"; }
 
     IHost* host_; ServerOptions o_;
     std::atomic<bool> run_{false};

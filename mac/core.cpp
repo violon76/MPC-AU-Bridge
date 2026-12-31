@@ -241,17 +241,20 @@ void Server::sendPresetsAndParams(Slot& s, bool valuesOnly)
 bool Server::loadAu(Slot& s, const std::string& auId, bool restore)
 {
     sendLine(s, "LOADING\t" + auId);
-    { std::shared_ptr<IBackend> old; { std::lock_guard<std::mutex> l(s.backMu); old = s.backend; s.backend.reset(); } if (old) { old->closeUI(); } }
+    { std::shared_ptr<IBackend> old; { std::lock_guard<std::mutex> l(s.backMu); old = s.backend; s.backend.reset(); }
+      if (old) { if (!s.auId.empty()) { std::lock_guard<std::mutex> rl(s.renderMu); old->saveState(lastStatePath(s.auId)); } old->closeUI(); } }
     std::string err; std::unique_ptr<IBackend> b = host_->create(auId, err);
     if (b && !b->prepare(s.sr, err)) b.reset();
     if (!b) { sendLine(s, "LOADED\t0\t" + clean(err.empty() ? "cannot load" : err)); s.status = "load failed: " + err; log("load failed: " + err); return false; }
-    std::string idFile = statePath(s.token) + ".id";
+    std::string idFile = statePath(s.token) + ".id"; bool fromToken = false;
     if (restore && !s.token.empty() && fileExists(statePath(s.token)))
     {
         FILE* f = fopen(idFile.c_str(), "r"); char buf[512] = {0}; if (f) { if (!fgets(buf, sizeof buf, f)) buf[0] = 0; fclose(f); }
         std::string saved = buf; while (!saved.empty() && (saved.back() == '\n' || saved.back() == '\r')) saved.pop_back();
-        if (saved == auId) { bool ok = b->loadState(statePath(s.token)); log(std::string("state ") + (ok ? "restored" : "NOT restored") + " for " + s.token); }
+        if (saved == auId) { bool ok = b->loadState(statePath(s.token)); log(std::string("state ") + (ok ? "restored" : "NOT restored") + " for " + s.token); fromToken = ok; }
     }
+    // an instrument called again after another one gets its last state back (settings, and whatever the plug-in keeps in its state, e.g. MIDI learn)
+    if (!fromToken && fileExists(lastStatePath(auId))) { const bool ok = b->loadState(lastStatePath(auId)); log(std::string("last state ") + (ok ? "restored" : "NOT restored") + " for " + auId); }
     s.auId = auId; s.auName = b->name();
     { std::lock_guard<std::mutex> l(s.backMu); s.backend = std::shared_ptr<IBackend>(b.release()); }
     s.expected = 0; s.haveExpected = false;
@@ -351,7 +354,7 @@ void Server::clientLoop(std::shared_ptr<Slot> s, int fd)
     { std::lock_guard<std::mutex> l(s->qMu); s->stopRender = true; } s->qCv.notify_all();
     if (s->renderThr.joinable()) s->renderThr.join();
     std::shared_ptr<IBackend> b; { std::lock_guard<std::mutex> l(s->backMu); b = s->backend; s->backend.reset(); }
-    if (b) { if (!s->token.empty()) { std::lock_guard<std::mutex> rl(s->renderMu); if (b->saveState(statePath(s->token))) { FILE* fo = fopen((statePath(s->token) + ".id").c_str(), "w"); if (fo) { fputs(s->auId.c_str(), fo); fclose(fo); } } } b->closeUI(); b.reset(); }
+    if (b) { if (!s->token.empty()) { std::lock_guard<std::mutex> rl(s->renderMu); if (b->saveState(statePath(s->token))) { FILE* fo = fopen((statePath(s->token) + ".id").c_str(), "w"); if (fo) { fputs(s->auId.c_str(), fo); fclose(fo); } } } if (!s->auId.empty()) { std::lock_guard<std::mutex> rl(s->renderMu); b->saveState(lastStatePath(s->auId)); } b->closeUI(); b.reset(); }
     close(fd);
     { std::lock_guard<std::mutex> l(slotsMu_); for (size_t i = 0; i < slots_.size(); ++i) if (slots_[i] == s) { slots_.erase(slots_.begin() + long(i)); break; } }
 }
