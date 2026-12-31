@@ -8,6 +8,7 @@
 #include <memory>
 #include <mutex>
 #include <set>
+#include <map>
 #include <string>
 #include <thread>
 #include <vector>
@@ -76,6 +77,10 @@ public:
     bool deleteUserPreset(const std::string& auId, const std::string& name);
     std::string presetDir(const std::string& auId) const;
     bool isFav(const std::string& auId); void setFav(const std::string& auId, bool on);
+    struct PresetCc { int next = 100, prev = 101, ch = 0; };                    // ch is 0-based
+    bool getPresetCc(const std::string& auId, PresetCc& out);                    // true when the instrument changes presets by MIDI CC
+    void setPresetCc(const std::string& auId, bool on, const PresetCc& c);       // saved in <stateDir>/presetcc.txt, told to the plugins at once
+    void sendCc(uint32_t session, int cc, int value, int ch);                    // sends one control change to the session's instrument
     uint64_t totalRequests() const { return reqCount_.load(); }
     std::atomic<bool> autoOpenWindow{true};     // open the instrument's own window when an instrument is loaded
 private:
@@ -105,6 +110,8 @@ private:
     // favourites (instruments and presets), kept in <stateDir>/favorites.txt
     std::mutex favMu_; std::set<std::string> favAu_, favPre_;     // favPre_ key: auId + TAB + preset name
     void loadFavs(); void saveFavsLocked();
+    std::map<std::string, PresetCc> presetCc_;         // guarded by favMu_
+    void loadPresetCc(); void savePresetCcLocked();
     // delayed sending (simulation only)
     struct Delayed { double due; int fd; std::vector<uint8_t> data; uint8_t addr[32]; int alen; };
     std::mutex dMu_; std::vector<Delayed> delayed_; std::thread delayThread_;

@@ -8,7 +8,7 @@ ap = argparse.ArgumentParser()
 ap.add_argument("so"); ap.add_argument("params"); ap.add_argument("cli")
 ap.add_argument("--delay", type=int, default=0); ap.add_argument("--jitter", type=int, default=0); ap.add_argument("--loss", type=float, default=0); ap.add_argument("--lossin", type=float, default=0)
 ap.add_argument("--buffer", type=int, default=4); ap.add_argument("--seconds", type=float, default=8); ap.add_argument("--block", type=int, default=128)
-ap.add_argument("--restart", action="store_true"); ap.add_argument("--sr", type=float, default=44100.0); ap.add_argument("--port", type=int, default=47600)
+ap.add_argument("--cc", action="store_true"); ap.add_argument("--restart", action="store_true"); ap.add_argument("--sr", type=float, default=44100.0); ap.add_argument("--port", type=int, default=47600)
 a = ap.parse_args()
 names = [p["name"] for p in json.load(open(a.params))["params"]]
 P = lambda n: names.index(n)
@@ -16,6 +16,7 @@ state = tempfile.mkdtemp(prefix="aub-state-"); folder = tempfile.mkdtemp(prefix=
 os.environ["MPC_PLUGIN_FOLDER"] = folder
 os.environ.pop("AUBRIDGE_STATIC_NAMES", None)
 cmd = [a.cli, "--loopback", "--state", state, "--delay", str(a.delay), "--jitter", str(a.jitter), "--loss", str(a.loss), "--lossin", str(a.lossin)]
+if a.cc: open(state + "/presetcc.txt", "w").write("builtin:test\t100\t101\t0\n")      # presets of the test synth by MIDI CC
 srv = subprocess.Popen(cmd, stderr=subprocess.PIPE, text=True)
 lib = C.CDLL(os.path.abspath(a.so))
 HOST = C.CFUNCTYPE(C.c_ssize_t, C.c_void_p, C.c_int32, C.c_int32, C.c_ssize_t, C.c_void_p, C.c_float)
@@ -132,9 +133,17 @@ p0 = pname(P("Preset")); c0 = getp(eff, P("Preset Cursor"))
 setp(eff, P("Preset Cursor"), min(1.0, c0 + 1 / 255.0)); run_for(0.8)
 p1 = pname(P("Preset")); check(p1 != p0, "wheel step on Preset Cursor changes the preset: %s -> %s" % (p0, p1))
 check(abs(getp(eff, P("Preset Cursor")) - c0) < 0.01, "cursor returned to centre")
+if a.cc:
+    run_for(0.5); info = pname(P("Preset Selection Info")); check(info in ("MIDI CC", "CC  NEXT"), "preset list switches to MIDI CC mode: " + info)
+    pc0 = pname(P("Preset")); c1 = getp(eff, P("Preset Cursor")); setp(eff, P("Preset Cursor"), min(1.0, c1 + 1 / 255.0)); run_for(0.8)
+    info = pname(P("Preset Selection Info")); check(info == "CC  NEXT" and pname(P("Preset")) == pc0, "wheel in CC mode sends NEXT and leaves the list alone: %s / %s" % (info, pname(P("Preset"))))
+    print("RESULT: OK" if ok else "RESULT: FAILED"); sys.exit(0 if ok else 1)
 q0 = getp(eff, P("QL Preset Selection"))
-setp(eff, P("QL Preset Selection"), min(1.0, q0 + 1 / 127.0)); run_for(0.8)
-p2 = pname(P("Preset")); check(p2 != p1, "Q-Link 13 step changes the preset: %s -> %s" % (p1, p2))
+setp(eff, P("QL Preset Selection"), min(1.0, q0 + 1 / 127.0)); run_for(0.4)
+setp(eff, P("QL Preset Selection"), min(1.0, q0 + 2 / 127.0)); run_for(0.4)
+check(pname(P("Preset")) == p1, "Q-Link 13: two knob steps do not move the list yet (slowed down)")
+setp(eff, P("QL Preset Selection"), min(1.0, q0 + 3 / 127.0)); run_for(0.8)
+p2 = pname(P("Preset")); check(p2 != p1, "Q-Link 13: three knob steps move the preset by one: %s -> %s" % (p1, p2))
 setp(eff, P("Pstar 1"), 1.0); run_for(0.5)
 check(getp(eff, P("Pstar 1")) > 0.5, "preset star on")
 import glob

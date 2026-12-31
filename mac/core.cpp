@@ -63,7 +63,7 @@ Server::~Server() { stop(); }
 
 bool Server::start(std::string& err)
 {
-    if (!o_.stateDir.empty()) { std::string cmd = "mkdir -p '" + o_.stateDir + "'"; if (system(cmd.c_str()) != 0) {} loadFavs(); }
+    if (!o_.stateDir.empty()) { std::string cmd = "mkdir -p '" + o_.stateDir + "'"; if (system(cmd.c_str()) != 0) {} loadFavs(); loadPresetCc(); }
     tcpFd_ = socket(AF_INET, SOCK_STREAM, 0);
     udpFd_ = socket(AF_INET, SOCK_DGRAM, 0);
     beaconFd_ = socket(AF_INET, SOCK_DGRAM, 0);
@@ -257,6 +257,7 @@ bool Server::loadAu(Slot& s, const std::string& auId, bool restore)
     s.expected = 0; s.haveExpected = false;
     sendLine(s, "LOADED\t1\t" + clean(s.auName));
     sendPresetsAndParams(s, false);
+    { PresetCc pc; sendLine(s, std::string("PCC\t") + (getPresetCc(auId, pc) ? "1" : "0")); }
     s.status = "playing " + s.auName;
     log("session " + std::to_string(s.session) + ": loaded " + s.auName);
     if (autoOpenWindow.load()) { std::shared_ptr<IBackend> bb; { std::lock_guard<std::mutex> l(s.backMu); bb = s.backend; } if (bb) bb->showUI(); }
@@ -287,6 +288,13 @@ void Server::handleLine(const std::shared_ptr<Slot>& sp, const std::string& line
     {
         const size_t k = (size_t)atoi(f[1].c_str());
         if (k < s.presetNames.size()) { std::lock_guard<std::mutex> fl(favMu_); const std::string key = s.auId + "\t" + s.presetNames[k]; if (f[2] == "1") favPre_.insert(key); else favPre_.erase(key); saveFavsLocked(); }
+    }
+    else if (c == "PSTEP" && f.size() >= 2)
+    {
+        PresetCc pc; if (!getPresetCc(s.auId, pc)) return;
+        std::shared_ptr<IBackend> b; { std::lock_guard<std::mutex> l(s.backMu); b = s.backend; }
+        if (b) { b->midi((uint8_t)(0xB0 | (pc.ch & 15)), (uint8_t)((atoi(f[1].c_str()) > 0 ? pc.next : pc.prev) & 127), 127, 0);
+                 std::thread([this, sp] { usleep(250000); if (sp->alive) sendPresetsAndParams(*sp, true); }).detach(); }
     }
     else if (c == "PRESET" && f.size() >= 2)
     {
@@ -514,6 +522,44 @@ void Server::saveFavsLocked()
     for (auto& a : favAu_) fprintf(f, "A\t%s\n", a.c_str());
     for (auto& p : favPre_) fprintf(f, "P\t%s\n", p.c_str());
     fclose(f); rename(tmp.c_str(), path.c_str());
+}
+
+
+bool Server::getPresetCc(const std::string& auId, PresetCc& out)
+{
+    std::lock_guard<std::mutex> l(favMu_); auto it = presetCc_.find(auId); if (it == presetCc_.end()) return false; out = it->second; return true;
+}
+void Server::setPresetCc(const std::string& auId, bool on, const PresetCc& c)
+{
+    { std::lock_guard<std::mutex> l(favMu_); if (on) presetCc_[auId] = c; else presetCc_.erase(auId); savePresetCcLocked(); }
+    std::vector<std::shared_ptr<Slot>> v; { std::lock_guard<std::mutex> l(slotsMu_); for (auto& s : slots_) if (s->alive && s->auId == auId) v.push_back(s); }
+    for (auto& s : v) sendLine(*s, std::string("PCC\t") + (on ? "1" : "0"));
+}
+void Server::sendCc(uint32_t session, int cc, int value, int ch)
+{
+    std::shared_ptr<Slot> t; { std::lock_guard<std::mutex> l(slotsMu_); for (auto& s : slots_) if (s->session == session && s->alive) t = s; }
+    if (!t) return;
+    std::shared_ptr<IBackend> b; { std::lock_guard<std::mutex> l(t->backMu); b = t->backend; }
+    if (b) b->midi((uint8_t)(0xB0 | (ch & 15)), (uint8_t)(cc & 127), (uint8_t)(value & 127), 0);
+}
+void Server::loadPresetCc()
+{
+    std::lock_guard<std::mutex> l(favMu_); presetCc_.clear();
+    FILE* f = fopen((o_.stateDir + "/presetcc.txt").c_str(), "r"); if (!f) return;
+    char buf[1024];
+    while (fgets(buf, sizeof buf, f))
+    {
+        std::string ln = buf; while (!ln.empty() && (ln.back() == '\n' || ln.back() == '\r')) ln.pop_back();
+        const size_t a = ln.find('\t'); if (a == std::string::npos) continue;
+        PresetCc c; if (sscanf(ln.c_str() + a + 1, "%d\t%d\t%d", &c.next, &c.prev, &c.ch) == 3) presetCc_[ln.substr(0, a)] = c;
+    }
+    fclose(f);
+}
+void Server::savePresetCcLocked()
+{
+    FILE* f = fopen((o_.stateDir + "/presetcc.txt").c_str(), "w"); if (!f) return;
+    for (auto& kv : presetCc_) fprintf(f, "%s\t%d\t%d\t%d\n", kv.first.c_str(), kv.second.next, kv.second.prev, kv.second.ch);
+    fclose(f);
 }
 
 } // namespace bridge

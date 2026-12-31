@@ -212,9 +212,15 @@ public:
         if (d == 0) return;
         if (raw < 8 || raw > kQlSteps - 9) { set(i, (float)centre); last.store(centre); std::lock_guard<std::mutex> l(nqMu_); nq_.push_back(i); }
         if (d > 32 || d < -32) return;
-        post(std::string(i == P_QLSEL ? "CUR:" : "PCUR:") + std::to_string(d));
+        int& acc = i == P_QLSEL ? qlAccS_ : qlAccP_;          // the knob is slower than the wheel: kQlDiv knob steps = one list step
+        if ((acc > 0) != (d > 0)) acc = 0;
+        acc += d; const int steps = acc / kQlDiv; if (steps == 0) return;
+        acc -= steps * kQlDiv;
+        post(std::string(i == P_QLSEL ? "CUR:" : "PCUR:") + std::to_string(steps));
     }
 
+    static constexpr int kQlDiv = 3;
+    int qlAccS_ = 0, qlAccP_ = 0;
     std::atomic<int> evCnt_[8] = {};
     void parameterChanged(int i, float v) override
     {
@@ -256,7 +262,7 @@ public:
         if (i == P_TINFO) { char b[48]; std::snprintf(b, sizeof b, "A:%d B:%d C:%d D:%d", evCnt_[0].load(), evCnt_[1].load(), evCnt_[2].load(), evCnt_[3].load()); out = b; return true; }
         if (i == P_LINK) { std::string v; linkTexts(out, v); return true; }
         if (i == P_SELINFO) { const int p = selPos(); out = p >= 0 ? std::to_string(p + 1) + " / " + std::to_string(auView_.size()) : "- / " + std::to_string(auView_.size()); return true; }
-        if (i == P_PSELINFO) { const int p = preSelPos(); out = p >= 0 ? std::to_string(p + 1) + " / " + std::to_string(preView_.size()) : "- / " + std::to_string(preView_.size()); return true; }
+        if (i == P_PSELINFO) { if (presetCc_.load()) { const int fl = ccFlash_.load(); out = fl > 0 ? "CC  NEXT" : (fl < 0 ? "CC  PREV" : "MIDI CC"); return true; } const int p = preSelPos(); out = p >= 0 ? std::to_string(p + 1) + " / " + std::to_string(preView_.size()) : "- / " + std::to_string(preView_.size()); return true; }
         if (i == P_QLSEL || i == P_QLPRE) { out = "Select"; return true; }
         if ((i >= P_STAR0 && i < P_STAR0 + 16) || i == P_CURSOR || i == P_PCURSOR || i == P_QLSEL || i == P_QLPRE || i == P_FAVONLY || i == P_PFAVONLY) { out = ""; return true; }
         if (i >= P_DIAG0 && i < P_DIAG0 + 10) { out = diag_[size_t(i - P_DIAG0)]; return true; }
@@ -602,7 +608,8 @@ private:
         else if (i == P_PREV || i == P_NEXT)
         {
             const int n = (int)preView_.size();
-            if (n > 0) { const int p0 = preSelPos(); const int p = p0 < 0 ? 0 : (p0 + (i == P_NEXT ? 1 : n - 1)) % n; const int k = preView_[(size_t)p]; curPreset_ = k; prePage_ = p / 8; updateCurRow(); syncStars(); uiDirty_ = true; out = "PRESET\t" + std::to_string(k) + "\n"; }
+            if (presetCc_.load()) { ccFlash_ = i == P_NEXT ? 1 : -1; uiDirty_ = true; out = std::string("PSTEP\t") + (i == P_NEXT ? "1" : "-1") + "\n"; }
+            else if (n > 0) { const int p0 = preSelPos(); const int p = p0 < 0 ? 0 : (p0 + (i == P_NEXT ? 1 : n - 1)) % n; const int k = preView_[(size_t)p]; curPreset_ = k; prePage_ = p / 8; updateCurRow(); syncStars(); uiDirty_ = true; out = "PRESET\t" + std::to_string(k) + "\n"; }
             reset(i);
         }
         else if (i == P_REFRESH) { wantDiag_ = true; reset(i); }
@@ -619,7 +626,8 @@ private:
         if (c == "WELCOME") { }
         else if (c == "AU" && f.size() >= 4) { if (auBuild_.empty() || !auBuilding_) { auBuild_.clear(); auBuilding_ = true; } auBuild_.push_back({f[1], f[2], f[3], f.size() > 4 && f[4] == "1"}); }
         else if (c == "AUEND") { auList_ = auBuild_; auBuild_.clear(); auBuilding_ = false; selAu_ = -1; for (size_t k = 0; k < auList_.size(); ++k) if (auList_[k].id == auId_) selAu_ = (int)k; rebuildViews(); uiDirty_ = true; }
-        else if (c == "LOADING") { auReady_ = false; streaming_ = false; status_ = "Loading on the Mac..."; statusDetail_ = ""; uiDirty_ = true; }
+        else if (c == "PCC") { presetCc_ = f.size() > 1 && f[1] == "1"; ccFlash_ = 0; uiDirty_ = true; }
+        else if (c == "LOADING") { presetCc_ = false; auReady_ = false; streaming_ = false; status_ = "Loading on the Mac..."; statusDetail_ = ""; uiDirty_ = true; }
         else if (c == "LOADED")
         {
             const bool ok = f.size() > 1 && f[1] == "1";
@@ -736,7 +744,7 @@ private:
         }
         if (c.rfind("PCUR:", 0) == 0)
         {
-            const int n = atoi(c.c_str() + 5); if (preView_.empty()) return "";
+            const int n = atoi(c.c_str() + 5); if (presetCc_.load() && n != 0) { ccFlash_ = n > 0 ? 1 : -1; uiDirty_ = true; return "PSTEP\t" + std::to_string(n > 0 ? 1 : -1) + "\n"; } if (preView_.empty()) return "";
             int p = preSelPos(); p = p < 0 ? (n > 0 ? 0 : (int)preView_.size() - 1) : std::max(0, std::min((int)preView_.size() - 1, p + n));
             const int k = preView_[(size_t)p]; if (k == curPreset_) return "";
             curPreset_ = k; prePage_ = p / 8; updateCurRow(); syncStars(); uiDirty_ = true; return "PRESET\t" + std::to_string(k) + "\n";
@@ -820,6 +828,7 @@ private:
     std::string searchAu_, searchPre_, saveName_;
     struct AuEntry { std::string id, name, maker; bool fav = false; };
     bool staticNames_ = false;
+    std::atomic<bool> presetCc_{false}; std::atomic<int> ccFlash_{0};
     std::atomic<bool> wantDiag_{false}, wantReset_{false}, run_{false}, connected_{false}, auReady_{false}, streaming_{false}, needResync_{false}, reconnect_{false}, syncing_{false}, uiDirty_{false};
     std::thread ctrlThr_, rxThr_, txThr_;
     int udpFd_ = -1; sem_t txSem_;
