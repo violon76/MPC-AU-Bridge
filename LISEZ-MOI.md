@@ -1,6 +1,6 @@
 # AU Bridge (bêta)
 
-Jouer des **instruments Audio Unit hébergés sur un Mac** depuis une **MPC Akai** (testé sur Live III). Une petite app Mac héberge l'AU ; un plugin MPC lui envoie le MIDI et les mouvements de potards par le réseau et rejoue l'audio renvoyé. Version 0.5.0 bêta. Nouveau en 0.4 : vos propres presets (enregistrés depuis l'app Mac ou nommés sur la MPC), marqués « * » dans la liste.
+Jouer des **instruments Audio Unit hébergés sur un Mac** depuis une **MPC Akai** (testé sur Live III). Une petite app Mac héberge l'AU ; un plugin MPC lui envoie le MIDI et les mouvements de potards par le réseau et rejoue l'audio renvoyé. Version 0.5.3 bêta (app Mac 0.5.4). **Nécessite l'app Mac, à télécharger sur la page Releases de ce dépôt** (le plugin MPC seul ne fait rien). Nouveau depuis 0.5.0 : Live III et XL, lien USB, changement de preset par MIDI CC pour les instruments qui ne publient pas leurs presets, défilement des Q-Links ralenti, liste qui suit l'instrument chargé depuis le Mac.
 
 English version: [README.md](README.md)
 
@@ -69,6 +69,8 @@ La MPC n'expose pas d'interface réseau sur son USB-C par défaut. `usbnet/` con
 4. Pour recompiler, voir « Compilation ».
 
 ## Installer l'app Mac
+
+**Téléchargez `AU-Bridge-Mac-<version>.zip` sur la [page Releases](https://github.com/violon76/MPC-AU-Bridge/releases)**, décompressez, ouvrez `AU Bridge.app` (Mac Apple silicon ; pas de version Intel). Elle doit tourner sur le Mac pour que le plugin MPC fonctionne.
 
 L'app n'est **pas notarisée, seulement signée « ad hoc »** : Gatekeeper bloque une copie téléchargée.
 
