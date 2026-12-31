@@ -30,7 +30,7 @@ static NSColor *kBg, *kPanel, *kText, *kDim, *kAccent;
 
 @interface AppDelegate : NSObject <NSApplicationDelegate, NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate, NSSearchFieldDelegate>
 {
-    NSButton* auto_; NSPopUpButton* zoom_; NSArray* zoomVals_;
+    NSButton* auto_; NSTextField *ccNext_, *ccPrev_, *ccCh_; NSButton *ccPulse_, *ccOn_; NSPanel* ccPanel_; NSString* ccAuId_; uint32_t ccSes_; NSPopUpButton* zoom_; NSArray* zoomVals_;
     NSWindow* win_; NSTextField* chip_; NSTextField* sessionLbl_; NSTextView* log_; NSTableView* table_; NSPopUpButton* pick_;
     NSSearchField* search_; NSPopUpButton* sort_; NSButton* favOnly_; NSTextField* count_; NSButton* loadBtn_;
     Server* server_; IHost* host_; NSTimer* timer_; id activity_; std::vector<uint32_t> ids_;
@@ -103,6 +103,7 @@ static NSColor *kBg, *kPanel, *kText, *kDim, *kAccent;
     [zoom_ addItemsWithTitles:@[@"Fit the screen", @"150 %", @"125 %", @"100 %", @"75 %", @"50 %"]]; zoomVals_ = @[@0, @1.5, @1.25, @1.0, @0.75, @0.5];
     { double cur = [ud doubleForKey:@"WindowZoom"]; NSInteger ix = 0; for (NSInteger k = 0; k < (NSInteger)zoomVals_.count; ++k) if (fabs([zoomVals_[(NSUInteger)k] doubleValue] - cur) < 0.001) ix = k; [zoom_ selectItemAtIndex:ix]; }
     zoom_.target = self; zoom_.action = @selector(optionsChanged:); [v addSubview:zoom_];
+    NSButton* pcc = [NSButton buttonWithTitle:@"Presets by MIDI CC..." target:self action:@selector(presetCc:)]; pcc.frame = NSMakeRect(670, 192, 180, 26); pcc.autoresizingMask = NSViewMaxYMargin; [v addSubview:pcc];
 
     // log
     NSScrollView* s2 = [[NSScrollView alloc] initWithFrame:NSMakeRect(20, 20, W - 40, 160)]; s2.hasVerticalScroller = YES; s2.drawsBackground = YES; s2.backgroundColor = kPanel; s2.autoresizingMask = NSViewWidthSizable | NSViewMaxYMargin;
@@ -202,6 +203,57 @@ static std::string lower(std::string s) { for (auto& c : s) c = (char)tolower((u
     const BOOL on = auto_.state == NSControlStateValueOn; [ud setBool:on forKey:@"AutoOpenWindow"];
     NSInteger ix = zoom_.indexOfSelectedItem; if (ix >= 0 && ix < (NSInteger)zoomVals_.count) [ud setDouble:[zoomVals_[(NSUInteger)ix] doubleValue] forKey:@"WindowZoom"];
     if (server_) server_->autoOpenWindow = on;
+}
+- (NSTextField*)ccField:(NSView*)acc x:(CGFloat)x y:(CGFloat)y value:(int)val
+{
+    NSTextField* f = [[NSTextField alloc] initWithFrame:NSMakeRect(x, y, 50, 22)]; f.stringValue = [NSString stringWithFormat:@"%d", val]; [acc addSubview:f]; return f;
+}
+- (void)ccTest:(NSButton*)b
+{
+    if (!server_) return;
+    [self ccApply:nil];
+    NSTextField* f = b.tag == 1 ? ccNext_ : ccPrev_;
+    const int cc = MAX(0, MIN(127, f.intValue)), ch = MAX(1, MIN(16, ccCh_.intValue)) - 1; const uint32_t ses = ccSes_; Server* srv = server_;
+    srv->sendCc(ses, cc, 127, ch);
+    if (ccPulse_.state == NSControlStateValueOn) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 30 * NSEC_PER_MSEC), dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ srv->sendCc(ses, cc, 0, ch); });
+}
+- (void)ccApply:(id)sender
+{
+    if (!server_ || !ccPanel_ || ccAuId_.length == 0) return;
+    bridge::Server::PresetCc c; c.next = MAX(0, MIN(127, ccNext_.intValue)); c.prev = MAX(0, MIN(127, ccPrev_.intValue));
+    c.ch = MAX(1, MIN(16, ccCh_.intValue)) - 1; c.pulse = ccPulse_.state == NSControlStateValueOn ? 1 : 0;
+    server_->setPresetCc(std::string(ccAuId_.UTF8String), ccOn_.state == NSControlStateValueOn, c);
+}
+- (void)ccClose:(id)sender { [self ccApply:nil]; [ccPanel_ orderOut:nil]; }
+- (void)presetCc:(id)sender
+{
+    NSInteger i = pick_.indexOfSelectedItem;
+    if (!server_ || i < 0 || i >= (NSInteger)ids_.size()) return;
+    ccSes_ = ids_[(size_t)i]; std::string auId, auName;
+    for (auto& x : server_->snapshot()) if (x.session == ccSes_) { auId = x.auId; auName = x.au; }
+    if (auId.empty()) { NSAlert* a = [[NSAlert alloc] init]; a.messageText = @"Load an instrument on this MPC first."; [a runModal]; return; }
+    bridge::Server::PresetCc c; const bool on = server_->getPresetCc(auId, c);
+    ccAuId_ = [NSString stringWithUTF8String:auId.c_str()];
+    if (ccPanel_) [ccPanel_ orderOut:nil];
+    // a floating panel, not a modal dialog: the instrument's own window stays usable while this one is open (MIDI Learn needs both)
+    ccPanel_ = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 460, 262) styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskUtilityWindow) backing:NSBackingStoreBuffered defer:NO];
+    ccPanel_.title = [NSString stringWithFormat:@"Presets by MIDI CC: %s", auName.c_str()]; ccPanel_.floatingPanel = YES; ccPanel_.hidesOnDeactivate = NO; ccPanel_.releasedWhenClosed = NO;
+    NSView* acc = ccPanel_.contentView;
+    const CGFloat X = 16;
+    ccOn_ = [NSButton checkboxWithTitle:@"Change presets with MIDI CC (MPC wheel and Q-Link 13 = next / previous)" target:self action:@selector(ccApply:)]; ccOn_.frame = NSMakeRect(X, 232, 430, 22); ccOn_.state = on ? NSControlStateValueOn : NSControlStateValueOff; [acc addSubview:ccOn_];
+    NSTextField* l1 = [self label:@"Next preset: CC" frame:NSMakeRect(X, 198, 120, 18) size:12 color:[NSColor labelColor] bold:NO]; [acc addSubview:l1];
+    ccNext_ = [self ccField:acc x:X + 124 y:196 value:c.next];
+    NSButton* t1 = [NSButton buttonWithTitle:@"Send test" target:self action:@selector(ccTest:)]; t1.tag = 1; t1.frame = NSMakeRect(X + 184, 193, 100, 26); [acc addSubview:t1];
+    NSTextField* l2 = [self label:@"Previous preset: CC" frame:NSMakeRect(X, 164, 124, 18) size:12 color:[NSColor labelColor] bold:NO]; [acc addSubview:l2];
+    ccPrev_ = [self ccField:acc x:X + 124 y:162 value:c.prev];
+    NSButton* t2 = [NSButton buttonWithTitle:@"Send test" target:self action:@selector(ccTest:)]; t2.tag = 2; t2.frame = NSMakeRect(X + 184, 159, 100, 26); [acc addSubview:t2];
+    NSTextField* l3 = [self label:@"MIDI channel (1-16)" frame:NSMakeRect(X, 130, 124, 18) size:12 color:[NSColor labelColor] bold:NO]; [acc addSubview:l3];
+    ccCh_ = [self ccField:acc x:X + 124 y:128 value:c.ch + 1];
+    ccPulse_ = [NSButton checkboxWithTitle:@"Send 0 after 127 (for a button that needs a release)" target:self action:@selector(ccApply:)]; ccPulse_.frame = NSMakeRect(X, 100, 430, 22); ccPulse_.state = c.pulse ? NSControlStateValueOn : NSControlStateValueOff; [acc addSubview:ccPulse_];
+    for (NSTextField* f in @[ccNext_, ccPrev_, ccCh_]) { f.target = self; f.action = @selector(ccApply:); }
+    NSTextField* hint = [NSTextField wrappingLabelWithString:@"To teach the instrument: in its own window turn on MIDI Learn, click its Next (or Previous) preset arrow, then press Send test here. You can keep this panel open and keep using the instrument window. Changes are saved at once. Not every instrument supports this."]; hint.frame = NSMakeRect(X, 40, 430, 54); hint.font = [NSFont systemFontOfSize:11]; [acc addSubview:hint];
+    NSButton* done = [NSButton buttonWithTitle:@"Close" target:self action:@selector(ccClose:)]; done.frame = NSMakeRect(460 - X - 90, 8, 90, 28); done.keyEquivalent = @"\r"; [acc addSubview:done];
+    [ccPanel_ center]; [ccPanel_ makeKeyAndOrderFront:nil];
 }
 - (void)savePreset:(id)sender
 {

@@ -1,6 +1,6 @@
 # AU Bridge (beta)
 
-Play **Audio Unit instruments hosted on a Mac** from an **Akai MPC** (Live III and XL tested). A small Mac app hosts the AU; an MPC plugin sends it MIDI and knob changes over the network and plays back the audio that returns. Version 0.5.0 beta. New in 0.4: your own presets (saved from the Mac app or typed on the MPC) listed with a "* " prefix.
+Play **Audio Unit instruments hosted on a Mac** from an **Akai MPC** (Live III and XL tested). A small Mac app hosts the AU; an MPC plugin sends it MIDI and knob changes over the network and plays back the audio that returns. Version 0.5.3 beta (Mac app 0.5.4). **Needs the Mac app, which you download from the Releases page of this repository** (the MPC plugin alone does nothing). New since 0.5.0: Live III and XL, USB link, preset change by MIDI CC for instruments that do not publish presets, slower Q-Link scrolling, list that follows the instrument loaded from the Mac.
 
 French version: [LISEZ-MOI.md](LISEZ-MOI.md)
 
@@ -68,10 +68,12 @@ The MPC does not expose a network interface on its USB-C port by default. `usbne
 
 ## Install the Mac app
 
+**Download `AU-Bridge-Mac-<version>.zip` from the [Releases page](https://github.com/violon76/MPC-AU-Bridge/releases)**, unzip it, and open `AU Bridge.app` (Apple silicon Mac; Intel is not built). It must be running on the Mac for the MPC plugin to work.
+
 The app is **not notarized and only ad-hoc signed**: macOS Gatekeeper blocks a downloaded copy.
 
-- Easiest: build it yourself (below); a locally built app opens normally.
-- For a downloaded copy: `xattr -dr com.apple.quarantine "AU Bridge.app"`, then right-click, Open. Allow incoming connections and Local Network access when asked.
+- A locally built app (below) opens normally.
+- For the downloaded copy: `xattr -dr com.apple.quarantine "AU Bridge.app"`, then right-click, Open. Allow incoming connections and Local Network access when asked.
 - It scans the Audio Units of the Mac at launch. It keeps state in `~/Library/Application Support/AU Bridge/`.
 
 Build (Xcode command line tools needed): `cd mac && ./build.sh` then `open "AU Bridge.app"`.
