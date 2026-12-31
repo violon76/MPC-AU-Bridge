@@ -631,6 +631,11 @@ private:
         else if (c == "LOADED")
         {
             const bool ok = f.size() > 1 && f[1] == "1";
+            if (ok && f.size() > 3 && !f[3].empty())      // the Mac says which instrument it loaded: show it in the list, as when it is loaded from the MPC
+            {
+                auId_ = f[3]; selAu_ = -1; for (size_t k = 0; k < auList_.size(); ++k) if (auList_[k].id == auId_) selAu_ = (int)k;
+                const int p = selPos(); if (p >= 0) { auPage_ = p / 8; qSet(P_ROWSEL, (float)(p % 8)); syncStars(); }
+            }
             if (ok) { auName_ = f.size() > 2 ? f[2] : ""; status_ = "Connected"; statusDetail_ = macName_ + " " + macAddr_; auReady_ = true; needResync_ = true; streaming_ = true; resetStats(); }
             else { auName_.clear(); status_ = "Load failed"; statusDetail_ = f.size() > 2 ? f[2] : std::string("unknown"); auReady_ = false; streaming_ = false; }
             uiDirty_ = true;

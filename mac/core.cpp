@@ -255,7 +255,7 @@ bool Server::loadAu(Slot& s, const std::string& auId, bool restore)
     s.auId = auId; s.auName = b->name();
     { std::lock_guard<std::mutex> l(s.backMu); s.backend = std::shared_ptr<IBackend>(b.release()); }
     s.expected = 0; s.haveExpected = false;
-    sendLine(s, "LOADED\t1\t" + clean(s.auName));
+    sendLine(s, "LOADED\t1\t" + clean(s.auName) + "\t" + clean(auId));
     sendPresetsAndParams(s, false);
     { PresetCc pc; sendLine(s, std::string("PCC\t") + (getPresetCc(auId, pc) ? "1" : "0")); }
     s.status = "playing " + s.auName;
