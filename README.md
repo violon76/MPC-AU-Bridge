@@ -22,7 +22,7 @@ Without going through Controller mode, the instruments of your Mac appear **insi
 
 ## Quick start: play a Mac Audio Unit on the MPC over USB
 
-1. **Mac:** build and open the AU Bridge app (see "Install the Mac app"). Leave it running.
+1. **Mac:** download the AU Bridge app from the [Releases page](https://github.com/violon76/MPC-AU-Bridge/releases) and open it (see "Install the Mac app"; no build needed). Leave it running while you play.
 2. **MPC:** copy the plugin folder `Rafi - VST - AU Bridge` into `VST2 Plugins` (see "Install the plugin on the MPC"), and install the USB add-in `usbnet` (see "USB network add-in"; it needs an add-in loader). Restart the MPC and wait about two minutes for the USB network to come up.
 3. **Cable:** connect the MPC's USB-C port to the Mac. The Mac shows a new network interface by itself; no setting is needed.
 4. **MPC:** add "AU Bridge" on an instrument track. The SOUND page shows "USB LINK" when the Mac app is found (otherwise it falls back to Wi-Fi).
