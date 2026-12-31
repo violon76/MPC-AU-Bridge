@@ -60,7 +60,7 @@ static NSColor *kBg, *kPanel, *kText, *kDim, *kAccent;
     const CGFloat W = 860, H = 760;
     win_ = [[NSWindow alloc] initWithContentRect:NSMakeRect(0, 0, W, H) styleMask:(NSWindowStyleMaskTitled | NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable)
                                          backing:NSBackingStoreBuffered defer:NO];
-    win_.title = @"AU Bridge 0.4.0"; [win_ center]; win_.releasedWhenClosed = NO; win_.minSize = NSMakeSize(700, 600);
+    win_.title = @"AU Bridge 0.5.5"; [win_ center]; win_.releasedWhenClosed = NO; win_.minSize = NSMakeSize(700, 600);
     win_.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua]; win_.backgroundColor = kBg;
     NSView* v = win_.contentView; v.wantsLayer = YES; v.layer.backgroundColor = kBg.CGColor;
     const NSAutoresizingMaskOptions top = NSViewMinYMargin, topW = NSViewWidthSizable | NSViewMinYMargin;
