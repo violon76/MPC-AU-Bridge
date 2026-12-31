@@ -89,7 +89,7 @@ You need the [MPC Plugin SDK](https://github.com/inmusic-software/mpc-plugin-bui
 
 ## Risks
 
-- **Beta, short test history.** Tested on one Live III, one XL and one Mac, a few hours in total. Expect bugs.
+- **Beta, short test history.** Tested on one Live III, one XL and two Macs, a few hours in total. Expect bugs.
 - **The add-in changes the MPC's USB configuration at runtime** and runs a script as root. Do not install it if you are not comfortable with SSH and with removing it by hand. Keep the `DISABLE` file option in mind if the MPC behaves strangely at boot.
 - A plugin running inside the MPC application can crash it and lose unsaved work. Save your project.
 - Replacing files of a plugin that is loaded can crash the MPC. Unload first. Back up the MPC before any manual change (an unrelated exFAT corruption happened on our test unit; its cause was not established).
