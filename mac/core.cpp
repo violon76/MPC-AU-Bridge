@@ -293,8 +293,9 @@ void Server::handleLine(const std::shared_ptr<Slot>& sp, const std::string& line
     {
         PresetCc pc; if (!getPresetCc(s.auId, pc)) return;
         std::shared_ptr<IBackend> b; { std::lock_guard<std::mutex> l(s.backMu); b = s.backend; }
-        if (b) { b->midi((uint8_t)(0xB0 | (pc.ch & 15)), (uint8_t)((atoi(f[1].c_str()) > 0 ? pc.next : pc.prev) & 127), 127, 0);
-                 std::thread([this, sp] { usleep(250000); if (sp->alive) sendPresetsAndParams(*sp, true); }).detach(); }
+        if (b) { const uint8_t st = (uint8_t)(0xB0 | (pc.ch & 15)), cc = (uint8_t)((atoi(f[1].c_str()) > 0 ? pc.next : pc.prev) & 127);
+                 b->midi(st, cc, 127, 0);
+                 std::thread([this, sp, b, st, cc, pc] { if (pc.pulse) { usleep(30000); b->midi(st, cc, 0, 0); } usleep(250000); if (sp->alive) sendPresetsAndParams(*sp, true); }).detach(); }
     }
     else if (c == "PRESET" && f.size() >= 2)
     {
@@ -551,14 +552,14 @@ void Server::loadPresetCc()
     {
         std::string ln = buf; while (!ln.empty() && (ln.back() == '\n' || ln.back() == '\r')) ln.pop_back();
         const size_t a = ln.find('\t'); if (a == std::string::npos) continue;
-        PresetCc c; if (sscanf(ln.c_str() + a + 1, "%d\t%d\t%d", &c.next, &c.prev, &c.ch) == 3) presetCc_[ln.substr(0, a)] = c;
+        PresetCc c; { c.pulse = 1; const int n = sscanf(ln.c_str() + a + 1, "%d\t%d\t%d\t%d", &c.next, &c.prev, &c.ch, &c.pulse); if (n >= 3) presetCc_[ln.substr(0, a)] = c; }
     }
     fclose(f);
 }
 void Server::savePresetCcLocked()
 {
     FILE* f = fopen((o_.stateDir + "/presetcc.txt").c_str(), "w"); if (!f) return;
-    for (auto& kv : presetCc_) fprintf(f, "%s\t%d\t%d\t%d\n", kv.first.c_str(), kv.second.next, kv.second.prev, kv.second.ch);
+    for (auto& kv : presetCc_) fprintf(f, "%s\t%d\t%d\t%d\t%d\n", kv.first.c_str(), kv.second.next, kv.second.prev, kv.second.ch, kv.second.pulse);
     fclose(f);
 }
 

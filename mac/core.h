@@ -77,7 +77,7 @@ public:
     bool deleteUserPreset(const std::string& auId, const std::string& name);
     std::string presetDir(const std::string& auId) const;
     bool isFav(const std::string& auId); void setFav(const std::string& auId, bool on);
-    struct PresetCc { int next = 100, prev = 101, ch = 0; };                    // ch is 0-based
+    struct PresetCc { int next = 100, prev = 101, ch = 0, pulse = 1; };   // pulse: send 127 then 0 (a button that needs a release)                    // ch is 0-based
     bool getPresetCc(const std::string& auId, PresetCc& out);                    // true when the instrument changes presets by MIDI CC
     void setPresetCc(const std::string& auId, bool on, const PresetCc& c);       // saved in <stateDir>/presetcc.txt, told to the plugins at once
     void sendCc(uint32_t session, int cc, int value, int ch);                    // sends one control change to the session's instrument

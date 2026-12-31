@@ -30,7 +30,7 @@ static NSColor *kBg, *kPanel, *kText, *kDim, *kAccent;
 
 @interface AppDelegate : NSObject <NSApplicationDelegate, NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate, NSSearchFieldDelegate>
 {
-    NSButton* auto_; NSTextField *ccNext_, *ccPrev_, *ccCh_; uint32_t ccSes_; NSPopUpButton* zoom_; NSArray* zoomVals_;
+    NSButton* auto_; NSTextField *ccNext_, *ccPrev_, *ccCh_; NSButton* ccPulse_; uint32_t ccSes_; NSPopUpButton* zoom_; NSArray* zoomVals_;
     NSWindow* win_; NSTextField* chip_; NSTextField* sessionLbl_; NSTextView* log_; NSTableView* table_; NSPopUpButton* pick_;
     NSSearchField* search_; NSPopUpButton* sort_; NSButton* favOnly_; NSTextField* count_; NSButton* loadBtn_;
     Server* server_; IHost* host_; NSTimer* timer_; id activity_; std::vector<uint32_t> ids_;
@@ -212,7 +212,9 @@ static std::string lower(std::string s) { for (auto& c : s) c = (char)tolower((u
 {
     if (!server_) return;
     NSTextField* f = b.tag == 1 ? ccNext_ : ccPrev_;
-    server_->sendCc(ccSes_, MAX(0, MIN(127, f.intValue)), 127, MAX(1, MIN(16, ccCh_.intValue)) - 1);
+    const int cc = MAX(0, MIN(127, f.intValue)), ch = MAX(1, MIN(16, ccCh_.intValue)) - 1; const uint32_t ses = ccSes_; Server* srv = server_;
+    srv->sendCc(ses, cc, 127, ch);
+    if (ccPulse_.state == NSControlStateValueOn) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 30 * NSEC_PER_MSEC), dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{ srv->sendCc(ses, cc, 0, ch); });
 }
 - (void)presetCc:(id)sender
 {
@@ -222,21 +224,22 @@ static std::string lower(std::string s) { for (auto& c : s) c = (char)tolower((u
     for (auto& x : server_->snapshot()) if (x.session == ccSes_) { auId = x.auId; auName = x.au; }
     if (auId.empty()) { NSAlert* a = [[NSAlert alloc] init]; a.messageText = @"Load an instrument on this MPC first."; [a runModal]; return; }
     bridge::Server::PresetCc c; const bool on = server_->getPresetCc(auId, c);
-    NSView* acc = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 440, 170)];
-    NSButton* cb = [NSButton checkboxWithTitle:@"Change presets with MIDI CC (MPC wheel and Q-Link 13 = next / previous)" target:nil action:nil]; cb.frame = NSMakeRect(0, 142, 440, 22); cb.state = on ? NSControlStateValueOn : NSControlStateValueOff; [acc addSubview:cb];
-    NSTextField* l1 = [self label:@"Next preset: CC" frame:NSMakeRect(0, 108, 120, 18) size:12 color:kText bold:NO]; [acc addSubview:l1];
-    ccNext_ = [self ccField:acc x:124 y:106 value:c.next];
-    NSButton* t1 = [NSButton buttonWithTitle:@"Send test" target:self action:@selector(ccTest:)]; t1.tag = 1; t1.frame = NSMakeRect(184, 103, 100, 26); [acc addSubview:t1];
-    NSTextField* l2 = [self label:@"Previous preset: CC" frame:NSMakeRect(0, 74, 124, 18) size:12 color:kText bold:NO]; [acc addSubview:l2];
-    ccPrev_ = [self ccField:acc x:124 y:72 value:c.prev];
-    NSButton* t2 = [NSButton buttonWithTitle:@"Send test" target:self action:@selector(ccTest:)]; t2.tag = 2; t2.frame = NSMakeRect(184, 69, 100, 26); [acc addSubview:t2];
-    NSTextField* l3 = [self label:@"MIDI channel (1-16)" frame:NSMakeRect(0, 40, 124, 18) size:12 color:kText bold:NO]; [acc addSubview:l3];
-    ccCh_ = [self ccField:acc x:124 y:38 value:c.ch + 1];
+    NSView* acc = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 440, 196)];
+    NSButton* cb = [NSButton checkboxWithTitle:@"Change presets with MIDI CC (MPC wheel and Q-Link 13 = next / previous)" target:nil action:nil]; cb.frame = NSMakeRect(0, 168, 440, 22); cb.state = on ? NSControlStateValueOn : NSControlStateValueOff; [acc addSubview:cb];
+    NSTextField* l1 = [self label:@"Next preset: CC" frame:NSMakeRect(0, 134, 120, 18) size:12 color:kText bold:NO]; [acc addSubview:l1];
+    ccNext_ = [self ccField:acc x:124 y:132 value:c.next];
+    NSButton* t1 = [NSButton buttonWithTitle:@"Send test" target:self action:@selector(ccTest:)]; t1.tag = 1; t1.frame = NSMakeRect(184, 129, 100, 26); [acc addSubview:t1];
+    NSTextField* l2 = [self label:@"Previous preset: CC" frame:NSMakeRect(0, 100, 124, 18) size:12 color:kText bold:NO]; [acc addSubview:l2];
+    ccPrev_ = [self ccField:acc x:124 y:98 value:c.prev];
+    NSButton* t2 = [NSButton buttonWithTitle:@"Send test" target:self action:@selector(ccTest:)]; t2.tag = 2; t2.frame = NSMakeRect(184, 95, 100, 26); [acc addSubview:t2];
+    NSTextField* l3 = [self label:@"MIDI channel (1-16)" frame:NSMakeRect(0, 66, 124, 18) size:12 color:kText bold:NO]; [acc addSubview:l3];
+    ccCh_ = [self ccField:acc x:124 y:64 value:c.ch + 1];
+    ccPulse_ = [NSButton checkboxWithTitle:@"Send 0 after 127 (for a button that needs a release)" target:nil action:nil]; ccPulse_.frame = NSMakeRect(0, 38, 440, 22); ccPulse_.state = c.pulse ? NSControlStateValueOn : NSControlStateValueOff; [acc addSubview:ccPulse_];
     NSTextField* hint = [NSTextField wrappingLabelWithString:@"To teach the instrument: in its own window turn on MIDI Learn, click its Next (or Previous) preset arrow, then press Send test here. It then remembers the CC. Not every instrument supports this."]; hint.frame = NSMakeRect(0, -4, 440, 40); hint.font = [NSFont systemFontOfSize:11]; [acc addSubview:hint];
     NSAlert* a = [[NSAlert alloc] init]; a.messageText = [NSString stringWithFormat:@"Presets by MIDI CC: %s", auName.c_str()]; a.informativeText = @"For instruments that do not publish their presets.";
     a.accessoryView = acc; [a addButtonWithTitle:@"Save"]; [a addButtonWithTitle:@"Cancel"];
     if ([a runModal] != NSAlertFirstButtonReturn) return;
-    c.next = MAX(0, MIN(127, ccNext_.intValue)); c.prev = MAX(0, MIN(127, ccPrev_.intValue)); c.ch = MAX(1, MIN(16, ccCh_.intValue)) - 1;
+    c.next = MAX(0, MIN(127, ccNext_.intValue)); c.prev = MAX(0, MIN(127, ccPrev_.intValue)); c.ch = MAX(1, MIN(16, ccCh_.intValue)) - 1; c.pulse = ccPulse_.state == NSControlStateValueOn ? 1 : 0;
     server_->setPresetCc(auId, cb.state == NSControlStateValueOn, c);
 }
 - (void)savePreset:(id)sender
