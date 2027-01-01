@@ -30,7 +30,7 @@ struct Server::Queued { Request req; sockaddr_in src; };
 struct Server::Slot
 {
     uint32_t session = 0;
-    std::string token, auId, auName, peerIp, status = "connected"; bool fx = false;   // fx: session of the AU Bridge FX plugin
+    std::string token, auId, auName, auMaker, peerIp, status = "connected"; bool fx = false;   // fx: session of the AU Bridge FX plugin
     double sr = 44100;
     int ctrlFd = -1;
     std::mutex sendMu;
@@ -43,6 +43,8 @@ struct Server::Slot
     std::atomic<uint64_t> chunks{0}, gaps{0}, late{0};
     std::atomic<double> avgRender{0}, maxRender{0}, load{0};
     std::atomic<bool> alive{true}, muted{false};
+    struct Extra { std::shared_ptr<IBackend> b; std::string auId, name, maker; bool on = true; };
+    std::mutex exMu; std::shared_ptr<Extra> extras[3];      // effect slots 2 to 4 (FX sessions)
 };
 
 #ifdef __APPLE__
@@ -252,7 +254,7 @@ bool Server::loadAu(Slot& s, const std::string& auId, bool restore)
         std::string saved = buf; while (!saved.empty() && (saved.back() == '\n' || saved.back() == '\r')) saved.pop_back();
         if (saved == auId) { bool ok = b->loadState(statePath(s.token)); log(std::string("state ") + (ok ? "restored" : "NOT restored") + " for " + s.token); }
     }
-    s.auId = auId; s.auName = b->name();
+    s.auId = auId; s.auName = b->name(); s.auMaker.clear(); if (host_) for (auto& a : host_->listAUs()) if (a.id == auId) { s.auMaker = a.maker; break; }
     { std::lock_guard<std::mutex> l(s.backMu); s.backend = std::shared_ptr<IBackend>(b.release()); }
     s.expected = 0; s.haveExpected = false;
     sendLine(s, "LOADED\t1\t" + clean(s.auName) + "\t" + clean(auId));
@@ -397,7 +399,7 @@ void Server::renderLoop(std::shared_ptr<Slot> sp)
     pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
 #endif
     Slot& s = *sp;
-    std::vector<float> L(kMaxChunk), R(kMaxChunk), inter(kMaxChunk * 2), inL(kMaxChunk, 0.f), inR(kMaxChunk, 0.f), zeros(kMaxChunk, 0.f);
+    std::vector<float> L(kMaxChunk), R(kMaxChunk), inter(kMaxChunk * 2), inL(kMaxChunk, 0.f), inR(kMaxChunk, 0.f), zeros(kMaxChunk, 0.f), L2(kMaxChunk), R2(kMaxChunk);
     std::vector<uint8_t> out(kMaxResponseBytes);
     std::mt19937 rng(12345);
     while (true)
@@ -443,6 +445,16 @@ void Server::renderLoop(std::shared_ptr<Slot> sp)
         }
         else b->render(L.data(), R.data(), r.nFrames, r.startFrame, r.tempo);
         s.expected = r.startFrame + r.nFrames;
+        if (s.fx)
+        {
+            std::shared_ptr<Slot::Extra> ex[3]; { std::lock_guard<std::mutex> el(s.exMu); for (int k = 0; k < 3; ++k) ex[k] = s.extras[k]; }
+            for (int k = 0; k < 3; ++k)
+                if (ex[k] && ex[k]->on && ex[k]->b)
+                {
+                    ex[k]->b->renderFx(L.data(), R.data(), L2.data(), R2.data(), r.nFrames, r.startFrame, r.tempo);
+                    std::copy(L2.begin(), L2.begin() + r.nFrames, L.begin()); std::copy(R2.begin(), R2.begin() + r.nFrames, R.begin());
+                }
+        }
         if (s.muted.load(std::memory_order_relaxed))
         {
             if (s.fx) { for (int i = 0; i < r.nFrames; ++i) { L[(size_t)i] = inL[(size_t)i]; R[(size_t)i] = inR[(size_t)i]; } }      // bypass
@@ -488,7 +500,9 @@ std::vector<SlotInfo> Server::snapshot()
     for (auto& s : slots_)
     {
         SlotInfo i; i.session = s->session; i.fx = s->fx; i.peer = s->peerIp; i.au = s->auName; i.auId = s->auId; i.status = s->status; i.chunks = s->chunks; i.gaps = s->gaps; i.late = s->late;
-        i.muted = s->muted; i.token = s->token; i.avgRenderUs = s->avgRender; i.maxRenderUs = s->maxRender; i.load = s->load; i.sampleRate = s->sr; v.push_back(i);
+        i.muted = s->muted; i.token = s->token;
+        { std::lock_guard<std::mutex> el(s->exMu); for (int k = 0; k < 3; ++k) { auto& e = s->extras[k]; i.exNames.push_back(e ? e->name : ""); i.exMakers.push_back(e ? e->maker : ""); i.exOn.push_back(e && e->on ? 1 : 0); } }
+        i.auMaker = s->auMaker; i.avgRenderUs = s->avgRender; i.maxRenderUs = s->maxRender; i.load = s->load; i.sampleRate = s->sr; v.push_back(i);
     }
     return v;
 }
@@ -512,6 +526,57 @@ void Server::selectSessionPreset(uint32_t session, int index)
     if (!t || index < 0) return;
     std::thread([this, t, index] { handleLine(t, "PRESET\t" + std::to_string(index)); }).detach();      // same path as a choice made on the MPC
 }
+static std::shared_ptr<Server::Slot> findSlot(std::mutex& mu, std::vector<std::shared_ptr<Server::Slot>>& v, uint32_t session)
+{ std::lock_guard<std::mutex> l(mu); for (auto& s : v) if (s->session == session && s->alive) return s; return nullptr; }
+void Server::loadExtra(uint32_t session, int slot, const std::string& auId)
+{
+    std::shared_ptr<Slot> t = findSlot(slotsMu_, slots_, session); if (!t || !t->fx || slot < 1 || slot > 3 || auId.empty()) return;
+    std::thread([this, t, slot, auId] {
+        std::string err; std::unique_ptr<IBackend> b = host_->create(auId, err);
+        if (b && !b->prepare(t->sr, err)) b.reset();
+        if (!b) { log("effect slot " + std::to_string(slot + 1) + ": cannot load: " + err); return; }
+        auto ex = std::make_shared<Slot::Extra>(); ex->name = b->name(); ex->auId = auId;
+        for (auto& a : host_->listAUs()) if (a.id == auId) { ex->maker = a.maker; break; }
+        ex->b = std::shared_ptr<IBackend>(b.release());
+        std::shared_ptr<Slot::Extra> old; { std::lock_guard<std::mutex> el(t->exMu); old = t->extras[slot - 1]; t->extras[slot - 1] = ex; }
+        if (old && old->b) old->b->closeUI();
+        log("session " + std::to_string(t->session) + ": slot " + std::to_string(slot + 1) + " = " + ex->name);
+        if (autoOpenWindow.load()) ex->b->showUI();
+    }).detach();
+}
+void Server::clearExtra(uint32_t session, int slot)
+{
+    std::shared_ptr<Slot> t = findSlot(slotsMu_, slots_, session); if (!t || slot < 1 || slot > 3) return;
+    std::shared_ptr<Slot::Extra> old; { std::lock_guard<std::mutex> el(t->exMu); old = t->extras[slot - 1]; t->extras[slot - 1].reset(); }
+    if (old && old->b) old->b->closeUI();
+}
+void Server::setExtraOn(uint32_t session, int slot, bool on)
+{
+    std::shared_ptr<Slot> t = findSlot(slotsMu_, slots_, session); if (!t || slot < 1 || slot > 3) return;
+    std::lock_guard<std::mutex> el(t->exMu); if (t->extras[slot - 1]) t->extras[slot - 1]->on = on;
+}
+void Server::showExtraUI(uint32_t session, int slot)
+{
+    std::shared_ptr<Slot> t = findSlot(slotsMu_, slots_, session); if (!t || slot < 1 || slot > 3) return;
+    std::shared_ptr<Slot::Extra> e; { std::lock_guard<std::mutex> el(t->exMu); e = t->extras[slot - 1]; }
+    if (e && e->b) e->b->showUI();
+}
+Server::PresetView Server::slotPresets(uint32_t session, int slot)
+{
+    if (slot <= 0) return sessionPresets(session);
+    PresetView v; std::shared_ptr<Slot> t = findSlot(slotsMu_, slots_, session); if (!t || slot > 3) return v;
+    std::shared_ptr<Slot::Extra> e; { std::lock_guard<std::mutex> el(t->exMu); e = t->extras[slot - 1]; }
+    if (!e || !e->b) return v;
+    v.names = e->b->presets(); v.current = e->b->currentPreset(); return v;
+}
+void Server::selectSlotPreset(uint32_t session, int slot, int index)
+{
+    if (slot <= 0) { selectSessionPreset(session, index); return; }
+    std::shared_ptr<Slot> t = findSlot(slotsMu_, slots_, session); if (!t || slot > 3 || index < 0) return;
+    std::shared_ptr<Slot::Extra> e; { std::lock_guard<std::mutex> el(t->exMu); e = t->extras[slot - 1]; }
+    if (e && e->b) { std::lock_guard<std::mutex> rl(t->renderMu); e->b->selectPreset(index); }
+}
+
 void Server::setMuted(uint32_t session, bool muted)
 {
     std::lock_guard<std::mutex> l(slotsMu_); for (auto& s : slots_) if (s->session == session) s->muted = muted;
