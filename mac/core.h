@@ -15,7 +15,7 @@
 
 namespace bridge {
 
-struct AuInfo { std::string id, name, maker; };
+struct AuInfo { std::string id, name, maker; bool fx = false; };   // fx: an effect unit (AU Bridge FX plugin) instead of an instrument
 
 class IBackend
 {
@@ -26,6 +26,9 @@ public:
     // frames <= kMaxChunk. MIDI is scheduled for the next render() call (offset = frame inside it).
     virtual void midi(uint8_t b0, uint8_t b1, uint8_t b2, int offset) = 0;
     virtual void render(float* left, float* right, int frames, uint64_t sampleTime, double tempo) = 0;
+    // FX version: same, with the input audio of the chunk. Instruments ignore the input.
+    virtual void renderFx(const float* inL, const float* inR, float* left, float* right, int frames, uint64_t sampleTime, double tempo)
+    { (void)inL; (void)inR; render(left, right, frames, sampleTime, tempo); }
     virtual std::vector<ParamMeta> params() = 0;                 // at most kMaxSlots, in slot order
     virtual void setParam(int slot, float auValue) = 0;
     virtual float getParam(int slot) = 0;
@@ -48,7 +51,7 @@ public:
 
 struct SlotInfo
 {
-    uint32_t session = 0; std::string peer, au, auId, status; uint64_t chunks = 0, gaps = 0, late = 0; double avgRenderUs = 0, maxRenderUs = 0, load = 0;
+    uint32_t session = 0; bool fx = false; std::string peer, au, auId, status; uint64_t chunks = 0, gaps = 0, late = 0; double avgRenderUs = 0, maxRenderUs = 0, load = 0;
     double sampleRate = 0;
 };
 
@@ -59,6 +62,7 @@ struct ServerOptions
     bool loopbackBeacon = false;    // also announce on 127.0.0.1 (tests)
     int  simDelayMs = 0, simJitterMs = 0; double simLoss = 0, simLossIn = 0;   // network impairment: responses / requests (test bench only)
     uint16_t port = kPortControl;
+    std::string autoLoadFx;         // test bench: effect loaded at once for an FX session that has none (e.g. builtin:testfx)
     std::function<void(const std::string&)> log;
 };
 

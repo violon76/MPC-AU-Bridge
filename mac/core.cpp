@@ -30,7 +30,7 @@ struct Server::Queued { Request req; sockaddr_in src; };
 struct Server::Slot
 {
     uint32_t session = 0;
-    std::string token, auId, auName, peerIp, status = "connected";
+    std::string token, auId, auName, peerIp, status = "connected"; bool fx = false;   // fx: session of the AU Bridge FX plugin
     double sr = 44100;
     int ctrlFd = -1;
     std::mutex sendMu;
@@ -171,7 +171,7 @@ void Server::sendLine(Slot& s, const std::string& line)
 void Server::sendAuList(Slot& s)
 {
     std::vector<AuInfo> v = host_->listAUs();
-    { std::lock_guard<std::mutex> fl(favMu_); for (auto& a : v) sendLine(s, "AU\t" + clean(a.id) + "\t" + clean(a.name) + "\t" + clean(a.maker) + "\t" + (favAu_.count(a.id) ? "1" : "0")); }
+    { std::lock_guard<std::mutex> fl(favMu_); for (auto& a : v) if (a.fx == s.fx) sendLine(s, "AU\t" + clean(a.id) + "\t" + clean(a.name) + "\t" + clean(a.maker) + "\t" + (favAu_.count(a.id) ? "1" : "0")); }
     sendLine(s, "AUEND");
 }
 
@@ -272,6 +272,7 @@ void Server::handleLine(const std::shared_ptr<Slot>& sp, const std::string& line
     const std::string& c = f[0];
     if (c == "HELLO" && f.size() >= 5)
     {
+        s.fx = f.size() >= 6 && f[5] == "fx";
         s.session = (uint32_t)strtoul(f[1].c_str(), nullptr, 16); s.token = f[2]; s.sr = atof(f[3].c_str()); if (s.sr < 8000) s.sr = 44100;
         for (char& ch : s.token) if (!isalnum((unsigned char)ch)) ch = '_';
         if (s.token.size() > 32) s.token.resize(32);
@@ -279,6 +280,7 @@ void Server::handleLine(const std::shared_ptr<Slot>& sp, const std::string& line
         sendLine(s, "WELCOME\t" + clean(o_.hostName) + "\t1");
         sendAuList(s);
         if (f[4] != "-" && !f[4].empty()) loadAu(s, f[4], true);
+        else if (s.fx && !o_.autoLoadFx.empty()) loadAu(s, o_.autoLoadFx, false);
     }
     else if (c == "LOAD" && f.size() >= 2) { loadAu(s, f[1], false); }
     else if (c == "UNLOAD") { std::shared_ptr<IBackend> old; { std::lock_guard<std::mutex> l(s.backMu); old = s.backend; s.backend.reset(); } if (old) old->closeUI(); s.status = "no instrument"; sendLine(s, "LOADED\t0\t"); }
@@ -362,7 +364,7 @@ void Server::udpLoop()
 #ifdef __APPLE__
     pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
 #endif
-    std::vector<uint8_t> buf(2048); std::mt19937 rngIn(777);
+    std::vector<uint8_t> buf(4096); std::mt19937 rngIn(777);
     while (run_)
     {
         pollfd p{udpFd_, POLLIN, 0};
@@ -395,7 +397,7 @@ void Server::renderLoop(std::shared_ptr<Slot> sp)
     pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
 #endif
     Slot& s = *sp;
-    std::vector<float> L(kMaxChunk), R(kMaxChunk), inter(kMaxChunk * 2);
+    std::vector<float> L(kMaxChunk), R(kMaxChunk), inter(kMaxChunk * 2), inL(kMaxChunk, 0.f), inR(kMaxChunk, 0.f), zeros(kMaxChunk, 0.f);
     std::vector<uint8_t> out(kMaxResponseBytes);
     std::mt19937 rng(12345);
     while (true)
@@ -418,7 +420,7 @@ void Server::renderLoop(std::shared_ptr<Slot> sp)
         {
             uint64_t gap = r.startFrame - s.expected;
             s.gaps++;
-            if (gap <= 16384) { while (s.expected < r.startFrame) { int n = (int)std::min<uint64_t>(kMaxChunk, r.startFrame - s.expected); b->render(L.data(), R.data(), n, s.expected, r.tempo); s.expected += (uint64_t)n; } }
+            if (gap <= 16384) { while (s.expected < r.startFrame) { int n = (int)std::min<uint64_t>(kMaxChunk, r.startFrame - s.expected); b->renderFx(zeros.data(), zeros.data(), L.data(), R.data(), n, s.expected, r.tempo); s.expected += (uint64_t)n; } }
             else s.expected = r.startFrame;
         }
         for (int i = 0; i < r.nEvents; ++i)
@@ -433,7 +435,13 @@ void Server::renderLoop(std::shared_ptr<Slot> sp)
                 if (slot >= 0 && slot < (int)s.meta.size()) b->setParam(slot, normToValue(s.meta[(size_t)slot], e.value));
             }
         }
-        b->render(L.data(), R.data(), r.nFrames, r.startFrame, r.tempo);
+        if (s.fx)
+        {
+            if (r.hasAudio) for (int i = 0; i < r.nFrames; ++i) { inL[(size_t)i] = r.in[size_t(i) * 2]; inR[(size_t)i] = r.in[size_t(i) * 2 + 1]; }
+            else { std::fill(inL.begin(), inL.end(), 0.f); std::fill(inR.begin(), inR.end(), 0.f); }
+            b->renderFx(inL.data(), inR.data(), L.data(), R.data(), r.nFrames, r.startFrame, r.tempo);
+        }
+        else b->render(L.data(), R.data(), r.nFrames, r.startFrame, r.tempo);
         s.expected = r.startFrame + r.nFrames;
         for (int i = 0; i < r.nFrames; ++i) { inter[size_t(i) * 2] = L[(size_t)i]; inter[size_t(i) * 2 + 1] = R[(size_t)i]; }
         const double us = (nowSec() - t0) * 1e6;
@@ -474,7 +482,7 @@ std::vector<SlotInfo> Server::snapshot()
     std::vector<SlotInfo> v; std::lock_guard<std::mutex> l(slotsMu_);
     for (auto& s : slots_)
     {
-        SlotInfo i; i.session = s->session; i.peer = s->peerIp; i.au = s->auName; i.auId = s->auId; i.status = s->status; i.chunks = s->chunks; i.gaps = s->gaps; i.late = s->late;
+        SlotInfo i; i.session = s->session; i.fx = s->fx; i.peer = s->peerIp; i.au = s->auName; i.auId = s->auId; i.status = s->status; i.chunks = s->chunks; i.gaps = s->gaps; i.late = s->late;
         i.avgRenderUs = s->avgRender; i.maxRenderUs = s->maxRender; i.load = s->load; i.sampleRate = s->sr; v.push_back(i);
     }
     return v;

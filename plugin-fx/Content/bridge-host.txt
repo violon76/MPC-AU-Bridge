@@ -1,0 +1,3 @@
+# AU Bridge: normally the plugin finds the Mac app by itself.
+# If it cannot (Wi-Fi isolating devices, firewall), replace this line by the Mac IP address, for example:
+# 192.168.0.20

@@ -33,7 +33,7 @@ static NSColor *kBg, *kPanel, *kText, *kDim, *kAccent;
     NSButton* auto_; NSTextField *ccNext_, *ccPrev_, *ccCh_; NSButton *ccPulse_, *ccOn_; NSPanel* ccPanel_; NSString* ccAuId_; uint32_t ccSes_; NSPopUpButton* zoom_; NSArray* zoomVals_;
     NSWindow* win_; NSTextField* chip_; NSTextField* sessionLbl_; NSTextView* log_; NSTableView* table_; NSPopUpButton* pick_;
     NSSearchField* search_; NSPopUpButton* sort_; NSButton* favOnly_; NSTextField* count_; NSButton* loadBtn_;
-    Server* server_; IHost* host_; NSTimer* timer_; id activity_; std::vector<uint32_t> ids_;
+    Server* server_; IHost* host_; NSTimer* timer_; id activity_; std::vector<uint32_t> ids_; std::vector<bool> fxs_; bool viewFx_;
     std::vector<AuInfo> all_; std::vector<size_t> view_; std::string loadedId_;
 }
 @end
@@ -139,6 +139,7 @@ static std::string lower(std::string s) { for (auto& c : s) c = (char)tolower((u
     const bool fo = favOnly_.state == NSControlStateValueOn; view_.clear();
     for (size_t i = 0; i < all_.size(); ++i)
     {
+        if (all_[i].fx != viewFx_) continue;     // instruments for an AU Bridge plug-in, effects for an AU Bridge FX plug-in
         if (fo && !(server_ && server_->isFav(all_[i].id))) continue;
         const std::string hay = lower(all_[i].name + " " + all_[i].maker); bool ok = true;
         for (auto& w : words) if (hay.find(w) == std::string::npos) { ok = false; break; }
@@ -180,7 +181,7 @@ static std::string lower(std::string s) { for (auto& c : s) c = (char)tolower((u
 - (void)tick:(NSTimer*)t
 {
     if (!server_) return;
-    auto snap = server_->snapshot(); NSMutableString* s = [NSMutableString string]; NSInteger sel = pick_.indexOfSelectedItem; [pick_ removeAllItems]; ids_.clear();
+    auto snap = server_->snapshot(); NSMutableString* s = [NSMutableString string]; NSInteger sel = pick_.indexOfSelectedItem; [pick_ removeAllItems]; ids_.clear(); fxs_.clear();
     if (snap.empty()) [s appendString:@"No MPC connected."];
     bool wired = false; std::string newLoaded;
     for (auto& x : snap)
@@ -188,7 +189,7 @@ static std::string lower(std::string s) { for (auto& c : s) c = (char)tolower((u
         [s appendFormat:@"%-15s  %-26s  %llu chunks   gaps %llu   late %llu   render %4.0f us (max %5.0f)   load %3.0f %%\n", x.peer.c_str(), x.au.empty() ? "(no instrument)" : x.au.c_str(),
             (unsigned long long)x.chunks, (unsigned long long)x.gaps, (unsigned long long)x.late, x.avgRenderUs, x.maxRenderUs, x.load * 100.0];
         if (x.peer.rfind("169.254.", 0) == 0 || x.peer.rfind("10.77.", 0) == 0 || x.peer.rfind("192.168.155.", 0) == 0) wired = true;
-        [pick_ addItemWithTitle:[NSString stringWithFormat:@"%s  (%s)", x.peer.c_str(), x.au.empty() ? "no instrument" : x.au.c_str()]]; ids_.push_back(x.session);
+        [pick_ addItemWithTitle:[NSString stringWithFormat:@"%s%s  (%s)", x.fx ? "FX  " : "", x.peer.c_str(), x.au.empty() ? (x.fx ? "no effect" : "no instrument") : x.au.c_str()]]; ids_.push_back(x.session); fxs_.push_back(x.fx);
         if (newLoaded.empty()) newLoaded = x.auId;
     }
     if (sel >= 0 && sel < pick_.numberOfItems) [pick_ selectItemAtIndex:sel];
@@ -196,6 +197,7 @@ static std::string lower(std::string s) { for (auto& c : s) c = (char)tolower((u
     chip_.stringValue = snap.empty() ? @"WAITING FOR AN MPC" : (wired ? @"USB LINK  -  LOW LATENCY" : @"WI-FI  -  PLUG THE USB-C CABLE");
     chip_.textColor = snap.empty() ? kDim : (wired ? kAccent : C(255, 106, 19));
     if (newLoaded != loadedId_) { loadedId_ = newLoaded; [table_ reloadData]; }
+    { NSInteger si = pick_.indexOfSelectedItem; const bool nf = (si >= 0 && si < (NSInteger)fxs_.size()) ? fxs_[(size_t)si] : false; if (nf != viewFx_) { viewFx_ = nf; [self refilter:nil]; } }
 }
 - (void)optionsChanged:(id)sender
 {

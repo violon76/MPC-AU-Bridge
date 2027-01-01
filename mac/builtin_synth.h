@@ -77,13 +77,44 @@ private:
     double sr_ = 44100; Voice v_[16]; std::vector<Msg> pending_; float p_[5] = {0.5f, 0, 300, 600, 8000}; int preset_ = 0;
 };
 
+
+// Built-in test effect (AU Bridge FX): gain, then a one-pole low-pass. Lets the FX path be measured without any audio unit.
+class TestFx : public IBackend
+{
+public:
+    std::string name() override { return "Test FX (network test)"; }
+    bool prepare(double sr, std::string&) override { sr_ = sr; return true; }
+    void midi(uint8_t, uint8_t, uint8_t, int) override {}
+    void render(float* L, float* R, int n, uint64_t, double) override { for (int i = 0; i < n; ++i) L[i] = R[i] = 0; }
+    void renderFx(const float* inL, const float* inR, float* L, float* R, int n, uint64_t, double) override
+    {
+        const float a = std::min(1.0f, 2.f * 3.14159265f * p_[1] / float(sr_));
+        for (int i = 0; i < n; ++i) { lpL_ += a * (inL[i] - lpL_); lpR_ += a * (inR[i] - lpR_); L[i] = lpL_ * p_[0]; R[i] = lpR_ * p_[0]; }
+    }
+    std::vector<ParamMeta> params() override
+    {
+        std::vector<ParamMeta> v; ParamMeta m;
+        m = {}; m.name = "Gain"; m.minV = 0; m.maxV = 2; m.value = p_[0]; v.push_back(m);
+        m = {}; m.name = "Cutoff"; m.unit = "Hz"; m.minV = 200; m.maxV = 20000; m.value = p_[1]; m.logScale = true; v.push_back(m);
+        return v;
+    }
+    void setParam(int s, float v) override { if (s >= 0 && s < 2) p_[s] = v; }
+    float getParam(int s) override { return s >= 0 && s < 2 ? p_[s] : 0; }
+    std::vector<std::string> presets() override { return {"Flat", "Dark"}; }
+    int currentPreset() override { return preset_; }
+    bool selectPreset(int i) override { if (i == 0) { p_[0] = 1; p_[1] = 20000; } else if (i == 1) { p_[0] = 1; p_[1] = 1500; } else return false; preset_ = i; return true; }
+private:
+    double sr_ = 44100; float p_[2] = {1.0f, 20000.0f}; float lpL_ = 0, lpR_ = 0; int preset_ = 0;
+};
+
 class TestHost : public IHost
 {
 public:
-    std::vector<AuInfo> listAUs() override { return {{"builtin:test", "Test Synth (network test)", "AU Bridge"}}; }
+    std::vector<AuInfo> listAUs() override { { AuInfo a{"builtin:test", "Test Synth (network test)", "AU Bridge"}, b{"builtin:testfx", "Test FX (network test)", "AU Bridge"}; b.fx = true; return {a, b}; } }
     std::unique_ptr<IBackend> create(const std::string& id, std::string& err) override
     {
         if (id == "builtin:test") return std::unique_ptr<IBackend>(new TestSynth());
+        if (id == "builtin:testfx") return std::unique_ptr<IBackend>(new TestFx());
         err = "unknown instrument " + id; return nullptr;
     }
 };

@@ -19,6 +19,7 @@ int main(int argc, char** argv)
         else if (a == "--loopback") o.loopbackBeacon = true;
         else if (a == "--state" && i + 1 < argc) o.stateDir = argv[++i];
         else if (a == "--seconds" && i + 1 < argc) seconds = atoi(argv[++i]);
+        else if (a == "--autofx" && i + 1 < argc) o.autoLoadFx = argv[++i];
         else if (a == "--port" && i + 1 < argc) o.port = (uint16_t)atoi(argv[++i]);
     }
     o.log = [](const std::string& m) { std::cerr << "[aubridge] " << m << std::endl; };

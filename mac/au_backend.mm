@@ -90,6 +90,11 @@ public:
             AVAudioFormat* fmt = [[AVAudioFormat alloc] initStandardFormatWithSampleRate:sr channels:2];
             if (au_.outputBusses.count < 1) { ok = false; msg = "the audio unit has no audio output"; return; }
             if (![au_.outputBusses[0] setFormat:fmt error:&e]) { ok = false; msg = "output format refused: " + str(e.localizedDescription); return; }
+            fx_ = desc_.componentType == kAudioUnitType_Effect || desc_.componentType == kAudioUnitType_MusicEffect;
+            if (au_.inputBusses.count > 0)      // effects: stereo input in the same format
+            {
+                if (![au_.inputBusses[0] setFormat:fmt error:&e]) { ok = false; msg = "input format refused: " + str(e.localizedDescription); return; }
+            }
             au_.maximumFramesToRender = 512;
             au_.musicalContextBlock = ^BOOL(double* tempo, double* tsNum, NSInteger* tsDen, double* beat, NSInteger* offToNextBeat, double* downbeat) {
                 const double t = tempo_.load(); const double pos = (double)samplePos_.load() / sr_ * t / 60.0;
@@ -99,6 +104,19 @@ public:
                 if (flags) *flags = AUHostTransportStateMoving; if (samplePos) *samplePos = (double)samplePos_.load(); if (cs) *cs = 0; if (ce) *ce = 0; return YES; };
             if (![au_ allocateRenderResourcesAndReturnError:&e]) { ok = false; msg = "cannot start rendering: " + str(e.localizedDescription); return; }
             renderBlock_ = au_.renderBlock; midiBlock_ = au_.scheduleMIDIEventBlock;
+            if (fx_)
+            {
+                // the unit pulls its input here: the audio that the MPC plug-in sent with this chunk
+                pull_ = ^AUAudioUnitStatus(AudioUnitRenderActionFlags*, const AudioTimeStamp*, AUAudioFrameCount n, NSInteger, AudioBufferList* io) {
+                    for (UInt32 b = 0; b < io->mNumberBuffers; ++b)
+                    {
+                        const float* src = (b == 0 || !fxR_) ? fxL_ : fxR_;
+                        if (!src) { if (io->mBuffers[b].mData) std::memset(io->mBuffers[b].mData, 0, size_t(n) * 4); continue; }
+                        if (io->mBuffers[b].mData) std::memcpy(io->mBuffers[b].mData, src, size_t(n) * 4); else io->mBuffers[b].mData = (void*)src;
+                        io->mBuffers[b].mDataByteSize = n * 4;
+                    }
+                    return noErr; };
+            }
         });
         if (!ok) { err = msg; return false; }
         abl_ = (AudioBufferList*)calloc(1, sizeof(AudioBufferList) + sizeof(AudioBuffer));
@@ -125,6 +143,22 @@ public:
         ts.mSampleTime = (Float64)sampleTime; ts.mFlags = kAudioTimeStampSampleTimeValid;
         OSStatus st = renderBlock_(&flags, &ts, (AUAudioFrameCount)frames, 0, abl_, nil);
         if (st != noErr) { std::memset(L, 0, size_t(frames) * 4); std::memset(R, 0, size_t(frames) * 4); return; }
+        for (int c = 0; c < 2; ++c) if (abl_->mBuffers[c].mData && abl_->mBuffers[c].mData != out[c]) std::memcpy(out[c], abl_->mBuffers[c].mData, size_t(frames) * 4);
+    }
+
+    void renderFx(const float* inL, const float* inR, float* L, float* R, int frames, uint64_t sampleTime, double tempo) override
+    {
+        if (!fx_) { render(L, R, frames, sampleTime, tempo); return; }
+        tempo_.store(tempo); samplePos_.store(sampleTime); nextSampleTime_ = sampleTime;
+        if (!renderBlock_ || !abl_) { std::memcpy(L, inL, size_t(frames) * 4); std::memcpy(R, inR, size_t(frames) * 4); return; }   // not ready: pass the input through
+        fxL_ = inL; fxR_ = inR;
+        abl_->mNumberBuffers = 2;
+        float* out[2] = {L, R};
+        for (int c = 0; c < 2; ++c) { abl_->mBuffers[c].mNumberChannels = 1; abl_->mBuffers[c].mDataByteSize = (UInt32)frames * 4; abl_->mBuffers[c].mData = out[c]; }
+        AudioUnitRenderActionFlags flags = 0; AudioTimeStamp ts; std::memset(&ts, 0, sizeof ts);
+        ts.mSampleTime = (Float64)sampleTime; ts.mFlags = kAudioTimeStampSampleTimeValid;
+        OSStatus st = renderBlock_(&flags, &ts, (AUAudioFrameCount)frames, 0, abl_, pull_);
+        if (st != noErr) { std::memcpy(L, inL, size_t(frames) * 4); std::memcpy(R, inR, size_t(frames) * 4); return; }
         for (int c = 0; c < 2; ++c) if (abl_->mBuffers[c].mData && abl_->mBuffers[c].mData != out[c]) std::memcpy(out[c], abl_->mBuffers[c].mData, size_t(frames) * 4);
     }
 
@@ -236,6 +270,7 @@ private:
     AudioComponentDescription desc_; std::string name_; double sr_ = 44100;
     AUAudioUnit* au_ = nil; AURenderBlock renderBlock_ = nil; AUScheduleMIDIEventBlock midiBlock_ = nil;
     AudioBufferList* abl_ = nullptr;
+    bool fx_ = false; const float* fxL_ = nullptr; const float* fxR_ = nullptr; AURenderPullInputBlock pull_ = nil;
     std::vector<AUParameter*> aups_; std::vector<ParamMeta> meta_;
     std::atomic<double> tempo_{120.0}; std::atomic<uint64_t> samplePos_{0}; uint64_t nextSampleTime_ = 0; bool midiAbsolute_ = false;
     NSWindow* window_ = nil;
@@ -255,13 +290,25 @@ public:
             std::snprintf(id, sizeof id, "%08x-%08x-%08x", (unsigned)cd.componentType, (unsigned)cd.componentSubType, (unsigned)cd.componentManufacturer);
             v.push_back({id, str(c.name), str(c.manufacturerName)});
         }
+        for (OSType kind : {(OSType)kAudioUnitType_Effect, (OSType)kAudioUnitType_MusicEffect})      // effects, for the AU Bridge FX plug-in
+        {
+            AudioComponentDescription ed = {kind, 0, 0, 0, 0};
+            for (AVAudioUnitComponent* c in [[AVAudioUnitComponentManager sharedAudioUnitComponentManager] componentsMatchingDescription:ed])
+            {
+                AudioComponentDescription cd = c.audioComponentDescription; char id[64];
+                std::snprintf(id, sizeof id, "%08x-%08x-%08x", (unsigned)cd.componentType, (unsigned)cd.componentSubType, (unsigned)cd.componentManufacturer);
+                AuInfo ai{id, str(c.name), str(c.manufacturerName)}; ai.fx = true; v.push_back(ai);
+            }
+        }
         std::sort(v.begin(), v.end(), [](const AuInfo& a, const AuInfo& b) { std::string x = a.name, y = b.name; for (char& c : x) c = (char)tolower(c); for (char& c : y) c = (char)tolower(c); return x < y; });
         v.push_back({"builtin:test", "Test Synth (network test)", "AU Bridge"});
+        { AuInfo t{"builtin:testfx", "Test FX (network test)", "AU Bridge"}; t.fx = true; v.push_back(t); }
         return v;
     }
     std::unique_ptr<IBackend> create(const std::string& id, std::string& err) override
     {
         if (id == "builtin:test") return std::unique_ptr<IBackend>(new TestSynth());
+        if (id == "builtin:testfx") return std::unique_ptr<IBackend>(new TestFx());
         unsigned t = 0, s = 0, m = 0;
         if (std::sscanf(id.c_str(), "%x-%x-%x", &t, &s, &m) != 3) { err = "bad instrument id"; return nullptr; }
         AudioComponentDescription d = {(OSType)t, (OSType)s, (OSType)m, 0, 0};

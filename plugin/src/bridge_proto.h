@@ -72,31 +72,37 @@ struct Request
     float tempo = 120.f;
     uint16_t nEvents = 0;
     Event ev[kMaxEvents];
+    bool hasAudio = false;                  // FX version: the input audio of the chunk (interleaved float32 L/R) follows the events
+    float in[kMaxChunk * 2];
 };
 
-// request layout: magic u32, type u8, ver u8, pad u16, session u32, chunkId u32, startFrame u64, nFrames u16, nEvents u16,
-// tempo f32, sendUs u32, then nEvents x (id u16, kind u8, b0 u8, b1 u8, b2 u8, offset u16, value f32) = 12 bytes each
+// request layout: magic u32, type u8, ver u8, flags u16 (bit 0: input audio follows the events; FX version), session u32, chunkId u32, startFrame u64, nFrames u16, nEvents u16,
+// tempo f32, sendUs u32, then nEvents x (id u16, kind u8, b0 u8, b1 u8, b2 u8, offset u16, value f32) = 12 bytes each,
+// then, with flag 1, nFrames x (L f32, R f32)
 constexpr size_t kReqHeader = 4 + 1 + 1 + 2 + 4 + 4 + 8 + 2 + 2 + 4 + 4;   // 36
 constexpr size_t kEventBytes = 12;
-constexpr size_t kMaxRequestBytes = kReqHeader + kMaxEvents * kEventBytes;
+constexpr size_t kMaxRequestBytes = kReqHeader + kMaxEvents * kEventBytes + kMaxChunk * 8;   // the FX plugin sends at most kFxEvents events (fits one UDP frame)
+constexpr int    kFxEvents = 16;
+constexpr uint16_t kReqFlagAudio = 1;   // in the former pad field of the request header
 
 inline size_t encodeRequest(const Request& r, uint8_t* buf, size_t cap)
 {
     Writer w(buf, cap);
-    w.u32(kMagic); w.u8(kRequest); w.u8(1); w.u16(0); w.u32(r.session); w.u32(r.chunkId); w.u64(r.startFrame);
+    w.u32(kMagic); w.u8(kRequest); w.u8(1); w.u16(r.hasAudio ? kReqFlagAudio : 0); w.u32(r.session); w.u32(r.chunkId); w.u64(r.startFrame);
     w.u16(r.nFrames); w.u16(r.nEvents); w.f32(r.tempo); w.u32(r.sendUs);
     for (int i = 0; i < r.nEvents; ++i)
     {
         const Event& e = r.ev[i];
         w.u16(e.id); w.u8(e.kind); w.u8(e.b0); w.u8(e.b1); w.u8(e.b2); w.u16(e.offset); w.f32(e.value);
     }
+    if (r.hasAudio) for (int i = 0; i < r.nFrames * 2; ++i) w.f32(r.in[i]);
     return w.bad ? 0 : w.n;
 }
 inline bool decodeRequest(const uint8_t* buf, size_t len, Request& r)
 {
     Reader rd(buf, len);
     if (rd.u32() != kMagic || rd.u8() != kRequest) return false;
-    rd.u8(); rd.u16();
+    rd.u8(); const uint16_t flags = rd.u16(); r.hasAudio = (flags & kReqFlagAudio) != 0;
     r.session = rd.u32(); r.chunkId = rd.u32(); r.startFrame = rd.u64(); r.nFrames = rd.u16(); r.nEvents = rd.u16();
     r.tempo = rd.f32(); r.sendUs = rd.u32();
     if (rd.bad || r.nEvents > kMaxEvents || r.nFrames > kMaxChunk) return false;
@@ -105,6 +111,7 @@ inline bool decodeRequest(const uint8_t* buf, size_t len, Request& r)
         Event& e = r.ev[i];
         e.id = rd.u16(); e.kind = rd.u8(); e.b0 = rd.u8(); e.b1 = rd.u8(); e.b2 = rd.u8(); e.offset = rd.u16(); e.value = rd.f32();
     }
+    if (r.hasAudio) for (int i = 0; i < r.nFrames * 2; ++i) r.in[i] = rd.f32();
     return !rd.bad;
 }
 
