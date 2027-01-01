@@ -9,6 +9,8 @@
 #include "discovery.h"
 
 #include <algorithm>
+#include <cstdarg>
+#include <set>
 #include <arpa/inet.h>
 #include <chrono>
 #include <condition_variable>
@@ -182,7 +184,10 @@ public:
 
     static mpc::PluginInfo makeInfo()
     {
-#ifdef AUB_FX
+#ifdef AUB_PROBE
+        mpc::PluginInfo i; i.name = "AU Bridge Probe"; i.vendor = "Rafi"; i.uniqueId = MPC_FOURCC('A', 'u', 'B', 'X'); i.version = 1;
+        i.isInstrument = false; i.numInputs = 2; i.numOutputs = 2; i.wantsMidi = false; return i;
+#elif defined(AUB_FX)
         mpc::PluginInfo i; i.name = "AU Bridge FX"; i.vendor = "Rafi"; i.uniqueId = MPC_FOURCC('A', 'u', 'B', 'F'); i.version = 2000;
         i.isInstrument = false; i.numInputs = 2; i.numOutputs = 2; i.wantsMidi = false; return i;
 #else
@@ -192,9 +197,53 @@ public:
     }
 
     // ----------------------------------------------------------------------------------------------- host-facing
+#ifdef AUB_PROBE
+    // PROBE build (needs patches/sdk-host-probe.patch): writes what the host sends to the plug-in, and the answers of a few harmless host calls, to
+    // /tmp/aubridge-probe.log on the MPC. The aim is to find out whether the host tells a plug-in instance the name of its track.
+    static void plog(const char* fmt, ...)
+    {
+        FILE* f = fopen("/tmp/aubridge-probe.log", "a"); if (!f) return;
+        struct timespec ts; clock_gettime(CLOCK_REALTIME, &ts); fprintf(f, "%ld.%03ld [%p] ", (long)ts.tv_sec, ts.tv_nsec / 1000000, (void*)this_probe());
+        va_list ap; va_start(ap, fmt); vfprintf(f, fmt, ap); va_end(ap); fputc('\n', f); fclose(f);
+    }
+    static const void* this_probe() { return nullptr; }
+    static std::string printable(const void* p, size_t n = 48)
+    {
+        std::string o; const char* c = (const char*)p; if (!c) return o;
+        for (size_t i = 0; i < n && c[i]; ++i) o += (c[i] >= 32 && c[i] < 127) ? c[i] : '?';
+        return o;
+    }
+    void onHostOpcode(int op, int idx, intptr_t val, void* ptr, float opt) override
+    {
+        static std::mutex pm; static std::set<long> seen; std::lock_guard<std::mutex> l(pm);
+        const long key = (long)op * 100000L + idx; if (seen.size() > 600 || !seen.insert(key).second) return;
+        std::string str;
+        if (op == 4 || op == 27 || op == 51) str = printable(ptr);       // effSetProgramName, effString2Parameter, effCanDo: the pointer is a C string
+        plog("host->plugin op %d index %d value %ld ptr %s opt %.3f %s%s%s", op, idx, (long)val, ptr ? "non-null" : "null", opt, str.empty() ? "" : "'", str.c_str(), str.empty() ? "" : "'");
+    }
+    void runActiveProbe()
+    {
+        if (probed_.exchange(true)) return;
+        plog("---- active probe ----");
+        auto str = [&](const char* what, int op) { char b[256] = {0}; const intptr_t r = hostCall(op, 0, 0, b, 0.f); plog("%s -> %ld '%s'", what, (long)r, printable(b, 200).c_str()); };
+        str("GetVendorString", 32); str("GetProductString", 33);
+        auto num = [&](const char* what, int op) { plog("%s -> %ld", what, (long)hostCall(op, 0, 0, nullptr, 0.f)); };
+        num("Version", 1); num("CurrentId", 2); num("GetVendorVersion", 34); num("GetLanguage", 38); num("GetAutomationState", 24); num("GetSampleRate", 16); num("GetBlockSize", 17);
+        num("GetInputLatency", 18); num("GetOutputLatency", 19); num("GetCurrentProcessLevel", 23);
+        { char b[512] = {0}; const intptr_t r = hostCall(41, 0, 0, b, 0.f); plog("GetDirectory -> %ld '%s'", (long)r, (r > 65536) ? printable((const void*)r, 200).c_str() : printable(b, 200).c_str()); }
+        static const char* const cando[] = {"sendVstEvents", "sendVstMidiEvent", "sendVstTimeInfo", "receiveVstEvents", "receiveVstMidiEvent", "reportConnectionChanges", "acceptIOChanges", "sizeWindow",
+            "offline", "openFileSelector", "closeFileSelector", "startStopProcess", "shellCategory", "sendVstMidiEventFlagIsRealtime", "supplyIdle", "supportShell", "editFile", "updateDisplay"};
+        for (const char* c : cando) plog("CanDo '%s' -> %ld", c, (long)hostCall(37, 0, 0, (void*)c, 0.f));
+        plog("---- end of active probe ----");
+    }
+    std::atomic<bool> probed_{false};
+#endif
     void prepare(double sr, int maxBlock) override
     {
         sr_ = sr > 1000 ? sr : 44100.0; (void)maxBlock;
+#ifdef AUB_PROBE
+        runActiveProbe();
+#endif
         applyBuffer();
         if (std::fabs(sr_ - connectedRate_.load()) > 0.5 && connectedRate_.load() > 0) reconnect_ = true;
         needResync_ = true;

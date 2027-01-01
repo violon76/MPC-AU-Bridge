@@ -42,7 +42,7 @@ struct Server::Slot
     uint64_t expected = 0; bool haveExpected = false; uint16_t lastId = 0;
     std::atomic<uint64_t> chunks{0}, gaps{0}, late{0};
     std::atomic<double> avgRender{0}, maxRender{0}, load{0};
-    std::atomic<bool> alive{true}, muted{false};
+    std::atomic<bool> alive{true}, muted{false}, slot1Off{false};
     struct Extra { std::shared_ptr<IBackend> b; std::string auId, name, maker; bool on = true; };
     std::mutex exMu; std::shared_ptr<Extra> extras[3];      // effect slots 2 to 4 (FX sessions)
 };
@@ -441,8 +441,10 @@ void Server::renderLoop(std::shared_ptr<Slot> sp)
         {
             if (r.hasAudio) for (int i = 0; i < r.nFrames; ++i) { inL[(size_t)i] = r.in[size_t(i) * 2]; inR[(size_t)i] = r.in[size_t(i) * 2 + 1]; }
             else { std::fill(inL.begin(), inL.end(), 0.f); std::fill(inR.begin(), inR.end(), 0.f); }
-            b->renderFx(inL.data(), inR.data(), L.data(), R.data(), r.nFrames, r.startFrame, r.tempo);
+            if (s.slot1Off.load(std::memory_order_relaxed)) { for (int i = 0; i < r.nFrames; ++i) { L[(size_t)i] = inL[(size_t)i]; R[(size_t)i] = inR[(size_t)i]; } }      // slot 1 off: bypass
+            else b->renderFx(inL.data(), inR.data(), L.data(), R.data(), r.nFrames, r.startFrame, r.tempo);
         }
+        else if (s.slot1Off.load(std::memory_order_relaxed)) { std::fill(L.begin(), L.begin() + r.nFrames, 0.f); std::fill(R.begin(), R.begin() + r.nFrames, 0.f); }
         else b->render(L.data(), R.data(), r.nFrames, r.startFrame, r.tempo);
         s.expected = r.startFrame + r.nFrames;
         if (s.fx)
@@ -500,8 +502,8 @@ std::vector<SlotInfo> Server::snapshot()
     for (auto& s : slots_)
     {
         SlotInfo i; i.session = s->session; i.fx = s->fx; i.peer = s->peerIp; i.au = s->auName; i.auId = s->auId; i.status = s->status; i.chunks = s->chunks; i.gaps = s->gaps; i.late = s->late;
-        i.muted = s->muted; i.token = s->token;
-        { std::lock_guard<std::mutex> el(s->exMu); for (int k = 0; k < 3; ++k) { auto& e = s->extras[k]; i.exNames.push_back(e ? e->name : ""); i.exMakers.push_back(e ? e->maker : ""); i.exOn.push_back(e && e->on ? 1 : 0); } }
+        i.muted = s->muted; i.slot1Off = s->slot1Off; i.token = s->token;
+        { std::lock_guard<std::mutex> el(s->exMu); for (int k = 0; k < 3; ++k) { auto& e = s->extras[k]; i.exNames.push_back(e ? e->name : ""); i.exMakers.push_back(e ? e->maker : ""); i.exIds.push_back(e ? e->auId : ""); i.exOn.push_back(e && e->on ? 1 : 0); } }
         i.auMaker = s->auMaker; i.avgRenderUs = s->avgRender; i.maxRenderUs = s->maxRender; i.load = s->load; i.sampleRate = s->sr; v.push_back(i);
     }
     return v;
@@ -577,6 +579,10 @@ void Server::selectSlotPreset(uint32_t session, int slot, int index)
     if (e && e->b) { std::lock_guard<std::mutex> rl(t->renderMu); e->b->selectPreset(index); }
 }
 
+void Server::setSlot1On(uint32_t session, bool on)
+{
+    std::lock_guard<std::mutex> l(slotsMu_); for (auto& s : slots_) if (s->session == session) s->slot1Off = !on;
+}
 void Server::setMuted(uint32_t session, bool muted)
 {
     std::lock_guard<std::mutex> l(slotsMu_); for (auto& s : slots_) if (s->session == session) s->muted = muted;

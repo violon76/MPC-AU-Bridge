@@ -1,0 +1,20 @@
+--- a/framework/mpc_plugin.h	2027-01-01 11:40:36.371358020 +0000
++++ b/framework/mpc_plugin.h	2027-01-01 11:40:36.409651350 +0000
+@@ -406,6 +406,9 @@
+     virtual bool formatValue(int index, float plainValue, std::string& out) { (void)index; (void)plainValue; (void)out; return false; }
+     // Loader patch: optional dynamic parameter name (default = the declared name).
+     virtual bool dynamicName(int index, std::string& out) { (void)index; (void)out; return false; }
++    // Probe patch: every opcode that the host sends to the plug-in (before it is handled), and a public way to call the host.
++    virtual void onHostOpcode(int opcode, int index, intptr_t value, void* ptr, float opt) { (void)opcode; (void)index; (void)value; (void)ptr; (void)opt; }
++    intptr_t hostCall(int opcode, int index, intptr_t value, void* ptr, float opt) { return (host_ && effect_) ? (intptr_t)host_(effect_, opcode, index, (VstIntPtr)value, ptr, opt) : 0; }
+ 
+     // ----- parameter declaration (call from your constructor) --------------
+     int addParam(const Param& p)
+@@ -924,6 +927,7 @@
+ {
+     Plugin* p = self(e);
+     if (p == nullptr) return 0;
++    p->onHostOpcode(opcode, index, (intptr_t)value, ptr, opt);
+     char* str = static_cast<char*>(ptr);
+     const int kStr = 32; // we never write more than this many chars (+NUL) into host string buffers
+ 

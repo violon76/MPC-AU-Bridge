@@ -51,7 +51,7 @@ public:
 
 struct SlotInfo
 {
-    uint32_t session = 0; bool fx = false; bool muted = false; std::string token, auMaker; std::vector<std::string> exNames, exMakers; std::vector<char> exOn;   // exNames: effect slots 2 to 4 of an FX strip ("" = empty)
+    uint32_t session = 0; bool fx = false; bool muted = false; std::string token, auMaker; std::vector<std::string> exNames, exMakers, exIds; std::vector<char> exOn; bool slot1Off = false;   // exNames: effect slots 2 to 4 of an FX strip ("" = empty)
     std::string peer, au, auId, status; uint64_t chunks = 0, gaps = 0, late = 0; double avgRenderUs = 0, maxRenderUs = 0, load = 0;
     double sampleRate = 0;
 };
@@ -86,6 +86,7 @@ public:
     void showExtraUI(uint32_t session, int slot);
     PresetView slotPresets(uint32_t session, int slot);                 // slot 0 = sessionPresets
     void selectSlotPreset(uint32_t session, int slot, int index);
+    void setSlot1On(uint32_t session, bool on);        // slot 1 switched off: an effect is bypassed, an instrument is silent
     void setMuted(uint32_t session, bool muted);        // instrument: silence. effect: bypass (the input goes through unchanged)
     void loadOnSession(uint32_t session, const std::string& auId);      // asks the MPC plugin's session to load this instrument (runs on its own thread)
     bool saveUserPreset(uint32_t session, const std::string& name);          // saves the current state of the session's instrument under that name
