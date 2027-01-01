@@ -2,6 +2,8 @@
 // The plugin is the clock: every audio block it sends the MIDI of its track (and knob moves) to the Mac in UDP packets and
 // receives the rendered audio back. Output = what came back "Buffer" milliseconds ago, so that network jitter is absorbed.
 // Prototype 0.1.0. SPDX-License-Identifier: GPL-3.0-or-later
+// Built with -DAUB_FX this is the effect version "AU Bridge FX": same screens, plus a Mix knob; the audio input of the
+// effect slot is sent with every chunk and the output is the dry signal (delayed by Buffer) mixed with the processed one.
 #include "mpc_plugin.h"
 #include "bridge_proto.h"
 #include "discovery.h"
@@ -53,14 +55,29 @@ enum ParamIndex
     P_SRCHINFO, P_PSRCHINFO, P_KINFO,        // texts: search readout on SOUND / PRESETS / KEYS
     P_KSAVE,                                 // 0.4.0: save the current sound as a preset, named with the keys
     P_KOPEN, P_OPENA, P_OPENB, P_OPENN, P_KDONE,   // 0.5.0: the keyboard shows on the SOUND / PRESETS pages (loupe, floppy, DONE)
+#ifdef AUB_FX
+    P_MIX,                                   // FX version only: dry / processed mix (%)
+#endif
     P_COUNT
 };
 
 constexpr int kCurSteps = 256, kQlSteps = 128;
+#ifdef AUB_FX
+constexpr int kDryRing = 1 << 15;
+const char* const kNoneText = "No effect";
+const char* const kHelloKind = "fx";
+#else
+const char* const kNoneText = "No instrument";
+const char* const kHelloKind = "1";
+#endif
 constexpr int kRing = 1024;
 constexpr int kTxSlots = 256;
 constexpr int kStatN = 2048;
+#ifdef AUB_FX
+constexpr int kOwnEvents = 8;      // the request also carries the audio: keep it within one UDP frame
+#else
 constexpr int kOwnEvents = 24;
+#endif
 const int kBufferMs[10] = {6, 10, 16, 24, 32, 48, 64, 96, 128, 192};
 
 inline uint32_t nowUs() { return (uint32_t)std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
@@ -126,6 +143,9 @@ public:
         addParam(mpc::boolParam("srchinfo", "Search Info", false)); addParam(mpc::boolParam("psrchinfo", "Preset Search Info", false)); addParam(mpc::boolParam("kinfo", "Keys Info", false)); addParam(mpc::boolParam("ksave", "Save Preset", false));
           addParam(mpc::choiceParam("kopen", "Keys Open", {"Off", "On"}, 0)); addParam(mpc::boolParam("opena", "Open Search Inst", false)); addParam(mpc::boolParam("openb", "Open Search Pre", false));
           addParam(mpc::boolParam("openn", "Open Name", false)); addParam(mpc::boolParam("kdone", "Keys Done", false));
+#ifdef AUB_FX
+        addParam(mpc::floatParam("mix", "Mix", 0.0f, 100.0f, 100.0f, "%", 1));
+#endif
 
         staticNames_ = std::getenv("AUBRIDGE_STATIC_NAMES") != nullptr;
         std::random_device rd; std::mt19937_64 g(rd() ^ (uint64_t)nowUs());
@@ -162,8 +182,13 @@ public:
 
     static mpc::PluginInfo makeInfo()
     {
+#ifdef AUB_FX
+        mpc::PluginInfo i; i.name = "AU Bridge FX"; i.vendor = "Rafi"; i.uniqueId = MPC_FOURCC('A', 'u', 'B', 'F'); i.version = 2000;
+        i.isInstrument = false; i.numInputs = 2; i.numOutputs = 2; i.wantsMidi = false; return i;
+#else
         mpc::PluginInfo i; i.name = "AU Bridge"; i.vendor = "Rafi"; i.uniqueId = MPC_FOURCC('A', 'u', 'B', 'r'); i.version = 1000;
         i.isInstrument = true; i.numInputs = 0; i.numOutputs = 2; i.wantsMidi = true; return i;
+#endif
     }
 
     // ----------------------------------------------------------------------------------------------- host-facing
@@ -267,7 +292,7 @@ public:
         if ((i >= P_STAR0 && i < P_STAR0 + 16) || i == P_CURSOR || i == P_PCURSOR || i == P_QLSEL || i == P_QLPRE || i == P_FAVONLY || i == P_PFAVONLY) { out = ""; return true; }
         if (i >= P_DIAG0 && i < P_DIAG0 + 10) { out = diag_[size_t(i - P_DIAG0)]; return true; }
         if (i == P_STATUS) { out = status_; return true; }
-        if (i == P_LOADED) { out = auName_.empty() ? "No instrument" : auName_; return true; }
+        if (i == P_LOADED) { out = auName_.empty() ? kNoneText : auName_; return true; }
         if (i == P_PRESETNAME) { out = (curPreset_ >= 0 && curPreset_ < (int)presets_.size()) ? presets_[(size_t)curPreset_] : (presets_.empty() ? "No presets" : "-"); return true; }
         return false;
     }
@@ -313,6 +338,13 @@ public:
     {
         const int F = ctx.numFrames;
         float* outL = ctx.outputs[0]; float* outR = ctx.numOutputs > 1 ? ctx.outputs[1] : ctx.outputs[0];
+#ifdef AUB_FX
+        if (F <= 0) return;
+        const float* inL = ctx.inputs ? ctx.inputs[0] : outL; const float* inR = (ctx.inputs && ctx.numInputs > 1) ? ctx.inputs[1] : inL;
+        // read the whole input first (the host buffers are usually in place): it is kept for the dry path and sent to the Mac
+        for (int i = 0; i < F; ++i) { const size_t k = (size_t)((playFrame_ + (uint64_t)i) & (kDryRing - 1)); dryL_[k] = inL[i]; dryR_[k] = inR[i]; }
+        const float mix = std::max(0.0f, std::min(1.0f, get(P_MIX) / 100.0f));
+#endif
         lastBlock_.store(F, std::memory_order_relaxed);
         playPos_.store(playFrame_, std::memory_order_relaxed);
         if (needResync_.exchange(false)) { rdChunk_ = nextChunk_; }
@@ -334,9 +366,15 @@ public:
         for (int i = 0; i < F; ++i)
         {
             float l = 0, r = 0; bool have = false;
+#ifdef AUB_FX
+            float dl = 0, dr = 0; const int64_t tt = (int64_t)playFrame_ + i - D;
+            if (tt >= 0) { const size_t k = (size_t)(tt & (kDryRing - 1)); dl = dryL_[k]; dr = dryR_[k]; }
+#endif
             if (stream)
             {
+#ifndef AUB_FX
                 const int64_t tt = (int64_t)playFrame_ + i - D;
+#endif
                 for (;;)
                 {
                     if (rdChunk_ >= nextChunk_) break;                      // nothing sent yet for that time
@@ -348,6 +386,23 @@ public:
                     break;
                 }
                 // loss concealment: a missing stretch repeats the last 64 samples with a fade to silence (128 samples), the return fades in over 32
+#ifdef AUB_FX
+                if (have)
+                {
+                    if (gapN_ > 0) { fadeIn_ = 0; gapN_ = 0; }
+                    if (fadeIn_ < 32) { const float f = (float)(fadeIn_ + 1) / 33.0f; l = dl + (l - dl) * f; r = dr + (r - dr) * f; ++fadeIn_; }   // fade from dry to processed
+                    cH_[0][hp_] = l; cH_[1][hp_] = r; hp_ = (hp_ + 1) & 63;
+                }
+                else if (gapN_ < 128 && rdChunk_ < nextChunk_)
+                {
+                    const int idx = (hp_ + (gapN_ & 63)) & 63; const float f = 1.0f - (float)gapN_ / 128.0f;
+                    l = dl + (cH_[0][idx] - dl) * f; r = dr + (cH_[1][idx] - dr) * f; ++gapN_;
+                }
+                else { l = dl; r = dr; if (gapN_ >= 128) ++gapN_; }          // no processed audio: the dry signal goes through
+            }
+            else { gapN_ = 0; l = dl; r = dr; }                             // not connected or no effect loaded: dry, delayed by the same time
+            outL[i] = (dl * (1.0f - mix) + l * mix) * g; outR[i] = (dr * (1.0f - mix) + r * mix) * g;
+#else
                 if (have)
                 {
                     if (gapN_ > 0) { fadeIn_ = 0; gapN_ = 0; }
@@ -363,6 +418,7 @@ public:
             }
             else gapN_ = 0;
             outL[i] = l * g; outR[i] = r * g;
+#endif
         }
         playFrame_ += (uint64_t)F;
     }
@@ -373,6 +429,10 @@ private:
     void sendChunk(mpc::ProcessContext& ctx, int pos, int n, int& mi, float bpm)
     {
         Request r; r.session = session_; r.chunkId = nextChunk_; r.startFrame = playFrame_ + (uint64_t)pos; r.nFrames = (uint16_t)n; r.tempo = bpm; r.sendUs = nowUs();
+#ifdef AUB_FX
+        r.hasAudio = true;
+        for (int i = 0; i < n; ++i) { const size_t k = (size_t)((r.startFrame + (uint64_t)i) & (kDryRing - 1)); r.in[i * 2] = dryL_[k]; r.in[i * 2 + 1] = dryR_[k]; }
+#endif
         Hist cur; int ne = 0;
         for (int i = 0; i < kMaxSlots && ne < kOwnEvents; ++i)
             if (dirty_[i].exchange(0))
@@ -519,7 +579,7 @@ private:
             connectedRate_.store(sr_); reconnect_ = false;
             std::string id, tok; { std::lock_guard<std::mutex> l(mu_); id = auId_; tok = token_; }
             char hs[64]; std::snprintf(hs, sizeof hs, "%08x", session_);
-            sendAll(fd, std::string("HELLO\t") + hs + "\t" + tok + "\t" + std::to_string((int)sr_) + "\t" + (id.empty() ? "-" : id) + "\t1\n");
+            sendAll(fd, std::string("HELLO\t") + hs + "\t" + tok + "\t" + std::to_string((int)sr_) + "\t" + (id.empty() ? "-" : id) + "\t" + kHelloKind + "\n");
             setStatus("Connected", mac.name + " " + mac.ip); connected_ = true; uiDirty_ = true; buf.clear();
             double lastRx = Discovery::now(), lastPing = lastRx, lastWiredCheck = lastRx;
             while (run_ && !reconnect_)
@@ -850,6 +910,9 @@ private:
     double lastUi_ = 0, lastDiag_ = 0;
     // audio-thread state
     float cH_[2][64] = {}; int hp_ = 0, gapN_ = 0, fadeIn_ = 32;     // concealment state (audio thread only)
+#ifdef AUB_FX
+    float dryL_[kDryRing] = {}, dryR_[kDryRing] = {};                  // input history of the effect (dry path and data sent to the Mac)
+#endif
     Chunk ring_[kRing]; TxPkt tx_[kTxSlots]; std::atomic<uint32_t> txHead_{0}, txTail_{0};
     uint32_t nextChunk_ = 0, rdChunk_ = 0; uint64_t playFrame_ = 0; uint16_t evId_ = 0; Hist hist_[kRedundancy]; int histPos_ = 0; bool lastMissed_ = false;
     std::atomic<uint64_t> playPos_{0}; std::atomic<int> lastBlock_{128}, dFrames_{1411};
