@@ -53,7 +53,11 @@ public:
             dispatch_async(dispatch_get_main_queue(), ^{
                 AUAudioUnit* a = (__bridge AUAudioUnit*)raw;
                 a.musicalContextBlock = nil; a.transportStateBlock = nil; if (a.renderResourcesAllocated) [a deallocateRenderResources];
-                CFRelease(raw);   // last reference dropped on the main thread: Qt/JUCE editors (Kontakt) must be destroyed there
+                // Some units crash in their own AudioComponentInstanceDispose (seen with Filter MINI, Delay TAPE-201): by default the unit is kept alive
+                // (a few MB each, until the app quits). defaults write io.github.aubridge KeepAudioUnits -bool NO to really destroy them.
+                NSUserDefaults* ud = [NSUserDefaults standardUserDefaults];
+                if ([ud objectForKey:@"KeepAudioUnits"] && ![ud boolForKey:@"KeepAudioUnits"])
+                    CFRelease(raw);   // last reference dropped on the main thread: Qt/JUCE editors (Kontakt) must be destroyed there
             });   // never wait for the main thread here (app quit)
         }
         free(abl_);
