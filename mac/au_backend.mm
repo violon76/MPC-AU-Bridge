@@ -94,6 +94,7 @@ public:
             if (au_.inputBusses.count > 0)      // effects: stereo input in the same format
             {
                 if (![au_.inputBusses[0] setFormat:fmt error:&e]) { ok = false; msg = "input format refused: " + str(e.localizedDescription); return; }
+                for (AUAudioUnitBus* ib in au_.inputBusses) if (!ib.enabled) ib.enabled = YES;     // the unit then pulls its input
             }
             au_.maximumFramesToRender = 512;
             au_.musicalContextBlock = ^BOOL(double* tempo, double* tsNum, NSInteger* tsDen, double* beat, NSInteger* offToNextBeat, double* downbeat) {
