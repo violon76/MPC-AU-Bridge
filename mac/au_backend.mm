@@ -71,6 +71,14 @@ public:
                                            completionHandler:^(AUAudioUnit* a, NSError* er) { got = a; e = er; dispatch_semaphore_signal(sem); }];
         });
         if (dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, 90LL * NSEC_PER_SEC))) { err = "the audio unit did not start within 90 s"; return false; }
+        if (!got)      // some units (for example Eventide) refuse to load inside this process: try the out-of-process instantiation
+        {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [AUAudioUnit instantiateWithComponentDescription:dd options:0
+                                               completionHandler:^(AUAudioUnit* a, NSError* er) { got = a; if (!a) e = er; dispatch_semaphore_signal(sem); }];
+            });
+            if (dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, 90LL * NSEC_PER_SEC))) { err = "the audio unit did not start within 90 s"; return false; }
+        }
         if (!got) { err = e ? str(e.localizedDescription) : "the audio unit could not be created"; return false; }
         au_ = got;
         NSString* n = au_.audioUnitName ? au_.audioUnitName : au_.componentName;
