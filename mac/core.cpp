@@ -42,7 +42,7 @@ struct Server::Slot
     uint64_t expected = 0; bool haveExpected = false; uint16_t lastId = 0;
     std::atomic<uint64_t> chunks{0}, gaps{0}, late{0};
     std::atomic<double> avgRender{0}, maxRender{0}, load{0};
-    std::atomic<bool> alive{true};
+    std::atomic<bool> alive{true}, muted{false};
 };
 
 #ifdef __APPLE__
@@ -443,6 +443,11 @@ void Server::renderLoop(std::shared_ptr<Slot> sp)
         }
         else b->render(L.data(), R.data(), r.nFrames, r.startFrame, r.tempo);
         s.expected = r.startFrame + r.nFrames;
+        if (s.muted.load(std::memory_order_relaxed))
+        {
+            if (s.fx) { for (int i = 0; i < r.nFrames; ++i) { L[(size_t)i] = inL[(size_t)i]; R[(size_t)i] = inR[(size_t)i]; } }      // bypass
+            else { std::fill(L.begin(), L.begin() + r.nFrames, 0.f); std::fill(R.begin(), R.begin() + r.nFrames, 0.f); }
+        }
         for (int i = 0; i < r.nFrames; ++i) { inter[size_t(i) * 2] = L[(size_t)i]; inter[size_t(i) * 2 + 1] = R[(size_t)i]; }
         const double us = (nowSec() - t0) * 1e6;
         const double budget = double(r.nFrames) / s.sr * 1e6;
@@ -483,9 +488,33 @@ std::vector<SlotInfo> Server::snapshot()
     for (auto& s : slots_)
     {
         SlotInfo i; i.session = s->session; i.fx = s->fx; i.peer = s->peerIp; i.au = s->auName; i.auId = s->auId; i.status = s->status; i.chunks = s->chunks; i.gaps = s->gaps; i.late = s->late;
-        i.avgRenderUs = s->avgRender; i.maxRenderUs = s->maxRender; i.load = s->load; i.sampleRate = s->sr; v.push_back(i);
+        i.muted = s->muted; i.token = s->token; i.avgRenderUs = s->avgRender; i.maxRenderUs = s->maxRender; i.load = s->load; i.sampleRate = s->sr; v.push_back(i);
     }
     return v;
+}
+
+Server::PresetView Server::sessionPresets(uint32_t session)
+{
+    PresetView v; std::shared_ptr<Slot> t; { std::lock_guard<std::mutex> l(slotsMu_); for (auto& s : slots_) if (s->session == session && s->alive) t = s; }
+    if (!t) return v;
+    std::shared_ptr<IBackend> b; { std::lock_guard<std::mutex> l(t->backMu); b = t->backend; }
+    if (!b) return v;
+    std::lock_guard<std::mutex> rl(t->renderMu);
+    const std::vector<std::string> pr = b->presets(); std::vector<std::string> users = userPresets(t->auId);
+    for (auto& u : users) v.names.push_back("* " + u);
+    v.names.insert(v.names.end(), pr.begin(), pr.end());
+    const int cp = b->currentPreset(); v.current = cp >= 0 ? cp + (int)users.size() : -1;
+    return v;
+}
+void Server::selectSessionPreset(uint32_t session, int index)
+{
+    std::shared_ptr<Slot> t; { std::lock_guard<std::mutex> l(slotsMu_); for (auto& s : slots_) if (s->session == session && s->alive) t = s; }
+    if (!t || index < 0) return;
+    std::thread([this, t, index] { handleLine(t, "PRESET\t" + std::to_string(index)); }).detach();      // same path as a choice made on the MPC
+}
+void Server::setMuted(uint32_t session, bool muted)
+{
+    std::lock_guard<std::mutex> l(slotsMu_); for (auto& s : slots_) if (s->session == session) s->muted = muted;
 }
 
 void Server::showUI(uint32_t session)

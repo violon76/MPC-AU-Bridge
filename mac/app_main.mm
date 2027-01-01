@@ -35,6 +35,7 @@ static NSColor *kBg, *kPanel, *kText, *kDim, *kAccent;
     NSSearchField* search_; NSPopUpButton* sort_; NSButton* favOnly_; NSTextField* count_; NSButton* loadBtn_;
     Server* server_; IHost* host_; NSTimer* timer_; id activity_; std::vector<uint32_t> ids_; std::vector<bool> fxs_; bool viewFx_;
     std::vector<AuInfo> all_; std::vector<size_t> view_; std::string loadedId_;
+    NSScrollView* stripScroll_; NSTableView* preTable_; NSTextField* preTitle_; std::vector<std::string> preNames_; int preCur_; std::string stripSig_; NSMutableArray<NSTextField*>* stripStats_; int preTick_; std::vector<SlotInfo> lastSnap_;
 }
 @end
 
@@ -72,6 +73,9 @@ static NSColor *kBg, *kPanel, *kText, *kDim, *kAccent;
     // session card
     NSView* card = [[NSView alloc] initWithFrame:NSMakeRect(20, H - 142, W - 40, 80)]; card.wantsLayer = YES; card.layer.backgroundColor = kPanel.CGColor; card.layer.cornerRadius = 8; card.autoresizingMask = topW; [v addSubview:card];
     sessionLbl_ = [NSTextField wrappingLabelWithString:@""]; sessionLbl_.frame = NSMakeRect(14, 8, card.frame.size.width - 28, 64); sessionLbl_.textColor = kText; sessionLbl_.font = [NSFont monospacedSystemFontOfSize:12 weight:NSFontWeightRegular]; sessionLbl_.autoresizingMask = NSViewWidthSizable; [card addSubview:sessionLbl_];
+    sessionLbl_.hidden = YES;      // the strips below replace this text (it still carries the error message when the server cannot start)
+    stripScroll_ = [[NSScrollView alloc] initWithFrame:NSMakeRect(8, 4, card.frame.size.width - 16, 72)]; stripScroll_.hasHorizontalScroller = YES; stripScroll_.drawsBackground = NO; stripScroll_.borderType = NSNoBorder; stripScroll_.autoresizingMask = NSViewWidthSizable; stripScroll_.scrollerStyle = NSScrollerStyleOverlay;
+    stripScroll_.documentView = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 66)]; [card addSubview:stripScroll_]; stripStats_ = [NSMutableArray array];
 
     // toolbar: MPC picker, search, sort, favourites, rescan
     pick_ = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(20, H - 182, 300, 26) pullsDown:NO]; pick_.autoresizingMask = top; [v addSubview:pick_];
@@ -85,13 +89,20 @@ static NSColor *kBg, *kPanel, *kText, *kDim, *kAccent;
     NSButton* rb = [NSButton buttonWithTitle:@"Rescan" target:self action:@selector(rescan:)]; rb.frame = NSMakeRect(W - 120, H - 220, 100, 28); rb.autoresizingMask = NSViewMinXMargin | NSViewMinYMargin; [v addSubview:rb];
 
     // instrument table
-    NSScrollView* sc = [[NSScrollView alloc] initWithFrame:NSMakeRect(20, 250, W - 40, H - 250 - 232)]; sc.hasVerticalScroller = YES; sc.drawsBackground = YES; sc.backgroundColor = kPanel; sc.borderType = NSNoBorder; sc.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+    NSScrollView* sc = [[NSScrollView alloc] initWithFrame:NSMakeRect(20, 250, W - 40 - 290, H - 250 - 232)]; sc.hasVerticalScroller = YES; sc.drawsBackground = YES; sc.backgroundColor = kPanel; sc.borderType = NSNoBorder; sc.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
     table_ = [[NSTableView alloc] initWithFrame:sc.bounds]; table_.backgroundColor = kPanel; table_.rowHeight = 28; table_.usesAlternatingRowBackgroundColors = NO; table_.gridStyleMask = NSTableViewSolidHorizontalGridLineMask; table_.gridColor = C(36, 40, 50);
     NSTableColumn* c0 = [[NSTableColumn alloc] initWithIdentifier:@"fav"]; c0.width = 36; c0.title = @""; [table_ addTableColumn:c0];
-    NSTableColumn* c1 = [[NSTableColumn alloc] initWithIdentifier:@"name"]; c1.width = 440; c1.title = @"Instrument"; [table_ addTableColumn:c1];
-    NSTableColumn* c2 = [[NSTableColumn alloc] initWithIdentifier:@"maker"]; c2.width = 280; c2.title = @"Maker"; [table_ addTableColumn:c2];
+    NSTableColumn* c1 = [[NSTableColumn alloc] initWithIdentifier:@"name"]; c1.width = 300; c1.title = @"Instrument"; [table_ addTableColumn:c1];
+    NSTableColumn* c2 = [[NSTableColumn alloc] initWithIdentifier:@"maker"]; c2.width = 150; c2.title = @"Maker"; [table_ addTableColumn:c2];
     table_.dataSource = self; table_.delegate = self; table_.target = self; table_.action = @selector(tableClick:); table_.doubleAction = @selector(loadSelected:);
     sc.documentView = table_; [v addSubview:sc];
+    {   // presets of the loaded plug-in of the selected MPC strip
+        NSScrollView* ps = [[NSScrollView alloc] initWithFrame:NSMakeRect(W - 20 - 280, 250, 280, H - 250 - 232)]; ps.hasVerticalScroller = YES; ps.drawsBackground = YES; ps.backgroundColor = kPanel; ps.borderType = NSNoBorder; ps.autoresizingMask = NSViewMinXMargin | NSViewHeightSizable;
+        preTable_ = [[NSTableView alloc] initWithFrame:ps.bounds]; preTable_.backgroundColor = kPanel; preTable_.rowHeight = 26; preTable_.gridStyleMask = NSTableViewSolidHorizontalGridLineMask; preTable_.gridColor = C(36, 40, 50);
+        NSTableColumn* pc = [[NSTableColumn alloc] initWithIdentifier:@"preset"]; pc.width = 260; pc.title = @"Presets of the loaded plug-in"; [preTable_ addTableColumn:pc];
+        preTable_.dataSource = self; preTable_.delegate = self; preTable_.target = self; preTable_.doubleAction = @selector(loadPreset:); preCur_ = -1; preTick_ = 0;
+        ps.documentView = preTable_; [v addSubview:ps];
+    }
     count_ = [self label:@"" frame:NSMakeRect(20, 224, 600, 18) size:12 color:kDim bold:NO]; count_.autoresizingMask = NSViewMaxYMargin; [v addSubview:count_];
 
     // options
@@ -154,11 +165,17 @@ static std::string lower(std::string s) { for (auto& c : s) c = (char)tolower((u
     [table_ reloadData];
 }
 - (void)controlTextDidChange:(NSNotification*)n { [self refilter:nil]; }
-- (NSInteger)numberOfRowsInTableView:(NSTableView*)tv { return (NSInteger)view_.size(); }
+- (NSInteger)numberOfRowsInTableView:(NSTableView*)tv { return tv == preTable_ ? (NSInteger)preNames_.size() : (NSInteger)view_.size(); }
 - (NSView*)tableView:(NSTableView*)tv viewForTableColumn:(NSTableColumn*)col row:(NSInteger)row
 {
     NSTextField* tf = [tv makeViewWithIdentifier:col.identifier owner:self];
     if (!tf) { tf = [NSTextField labelWithString:@""]; tf.identifier = col.identifier; tf.lineBreakMode = NSLineBreakByTruncatingTail; }
+    if (tv == preTable_)
+    {
+        const std::string& pn = preNames_[(size_t)row]; const bool cur = (int)row == preCur_, own = pn.rfind("* ", 0) == 0;
+        tf.stringValue = [NSString stringWithUTF8String:pn.c_str()] ?: @""; tf.textColor = cur ? (viewFx_ ? C(255, 200, 60) : kAccent) : (own ? C(255, 200, 60) : kText); tf.font = cur ? [NSFont boldSystemFontOfSize:13] : [NSFont systemFontOfSize:13];
+        return tf;
+    }
     const AuInfo& a = all_[view_[(size_t)row]]; const bool fav = server_ && server_->isFav(a.id), loaded = a.id == loadedId_;
     if ([col.identifier isEqualToString:@"fav"]) { tf.stringValue = fav ? @"\u2605" : @"\u2606"; tf.textColor = fav ? C(255, 200, 60) : kDim; tf.font = [NSFont systemFontOfSize:17]; tf.alignment = NSTextAlignmentCenter; }
     else if ([col.identifier isEqualToString:@"name"]) { tf.stringValue = [NSString stringWithUTF8String:a.name.c_str()] ?: @""; tf.textColor = loaded ? kAccent : kText; tf.font = [NSFont systemFontOfSize:14 weight:loaded ? NSFontWeightBold : NSFontWeightMedium]; }
@@ -170,6 +187,52 @@ static std::string lower(std::string s) { for (auto& c : s) c = (char)tolower((u
     NSInteger r = table_.clickedRow, c = table_.clickedColumn; if (r < 0 || c != 0 || !server_) return;
     const std::string id = all_[view_[(size_t)r]].id; server_->setFav(id, !server_->isFav(id));
     if (sort_.indexOfSelectedItem == 2 || favOnly_.state == NSControlStateValueOn) [self refilter:nil]; else [table_ reloadDataForRowIndexes:[NSIndexSet indexSetWithIndex:(NSUInteger)r] columnIndexes:[NSIndexSet indexSetWithIndex:0]];
+}
+- (void)loadPreset:(id)sender
+{
+    NSInteger r = preTable_.clickedRow, i = pick_.indexOfSelectedItem;
+    if (!server_ || r < 0 || r >= (NSInteger)preNames_.size() || i < 0 || i >= (NSInteger)ids_.size()) return;
+    server_->selectSessionPreset(ids_[(size_t)i], (int)r); preTick_ = -3;      // refresh the list a little later
+}
+- (void)selectStrip:(NSClickGestureRecognizer*)g
+{
+    const NSInteger k = g.view.tag; if (k < 0 || k >= pick_.numberOfItems) return;
+    [pick_ selectItemAtIndex:k]; stripSig_.clear(); preTick_ = 0; [self tick:nil];
+}
+- (void)muteToggled:(NSButton*)b
+{
+    if (!server_) return; server_->setMuted((uint32_t)b.tag, b.state == NSControlStateValueOn); stripSig_.clear();
+}
+- (void)stripRenamed:(NSTextField*)f
+{
+    NSString* key = f.identifier; if (!key.length) return;
+    NSString* v = [f.stringValue stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+    NSUserDefaults* ud = [NSUserDefaults standardUserDefaults]; if (v.length) [ud setObject:v forKey:key]; else [ud removeObjectForKey:key];
+    stripSig_.clear();
+}
+- (void)rebuildStrips:(const std::vector<SlotInfo>&)snap selected:(NSInteger)sel
+{
+    NSView* doc = stripScroll_.documentView; for (NSView* sv in [doc.subviews copy]) [sv removeFromSuperview]; [stripStats_ removeAllObjects];
+    const CGFloat sw = 214, gap = 8; CGFloat x = 0; NSUserDefaults* ud = [NSUserDefaults standardUserDefaults];
+    for (size_t i = 0; i < snap.size(); ++i)
+    {
+        const SlotInfo& x0 = snap[i]; NSColor* col = x0.fx ? C(255, 200, 60) : kAccent; const BOOL on = (NSInteger)i == sel;
+        NSView* st = [[NSView alloc] initWithFrame:NSMakeRect(x, 0, sw, 66)]; st.wantsLayer = YES; st.layer.backgroundColor = C(30, 34, 44).CGColor; st.layer.cornerRadius = 8;
+        st.layer.borderWidth = on ? 2 : 1; st.layer.borderColor = (on ? col : C(52, 58, 72)).CGColor; st.tag = (NSInteger)i;
+        NSClickGestureRecognizer* g = [[NSClickGestureRecognizer alloc] initWithTarget:self action:@selector(selectStrip:)]; g.delaysPrimaryMouseButtonAction = NO; [st addGestureRecognizer:g];
+        NSTextField* badge = [self label:x0.fx ? @"FX" : @"INSTR" frame:NSMakeRect(10, 44, 46, 16) size:10 color:col bold:YES]; [st addSubview:badge];
+        NSString* key = [NSString stringWithFormat:@"StripName.%s", x0.token.empty() ? x0.peer.c_str() : x0.token.c_str()];
+        NSString* nm = [ud stringForKey:key];
+        NSTextField* name = [NSTextField textFieldWithString:nm.length ? nm : [NSString stringWithUTF8String:x0.peer.c_str()]]; name.frame = NSMakeRect(52, 42, 152, 20); name.font = [NSFont boldSystemFontOfSize:13]; name.textColor = kText;
+        name.bordered = NO; name.drawsBackground = NO; name.focusRingType = NSFocusRingTypeNone; name.editable = YES; name.placeholderString = @"name this track"; name.identifier = key; name.target = self; name.action = @selector(stripRenamed:);
+        name.toolTip = @"Click to name this strip (for example the MPC track it belongs to)"; [st addSubview:name];
+        NSTextField* au = [self label:[NSString stringWithUTF8String:x0.au.empty() ? (x0.fx ? "no effect loaded" : "no instrument loaded") : x0.au.c_str()] ?: @"?" frame:NSMakeRect(10, 24, sw - 20, 16) size:12 color:kDim bold:NO]; au.lineBreakMode = NSLineBreakByTruncatingTail; [st addSubview:au];
+        NSTextField* stat = [self label:@"" frame:NSMakeRect(10, 6, 130, 14) size:11 color:kDim bold:NO]; [st addSubview:stat]; [stripStats_ addObject:stat];
+        NSButton* mb = [NSButton buttonWithTitle:x0.fx ? @"BYPASS" : @"MUTE" target:self action:@selector(muteToggled:)]; mb.frame = NSMakeRect(sw - 76, 4, 68, 20); mb.tag = (NSInteger)x0.session; mb.controlSize = NSControlSizeSmall; mb.font = [NSFont systemFontOfSize:10];
+        [mb setButtonType:NSButtonTypePushOnPushOff]; mb.state = x0.muted ? NSControlStateValueOn : NSControlStateValueOff; [st addSubview:mb];
+        [doc addSubview:st]; x += sw + gap;
+    }
+    [doc setFrameSize:NSMakeSize(fmax(x, 10), 66)];
 }
 - (void)loadSelected:(id)sender
 {
@@ -193,6 +256,19 @@ static std::string lower(std::string s) { for (auto& c : s) c = (char)tolower((u
         if (newLoaded.empty()) newLoaded = x.auId;
     }
     if (sel >= 0 && sel < pick_.numberOfItems) [pick_ selectItemAtIndex:sel];
+    {
+        const NSInteger cs = pick_.indexOfSelectedItem; std::string sig = std::to_string(cs);
+        for (auto& x : snap) sig += "|" + std::to_string(x.session) + (x.fx ? "f" : "i") + x.au + (x.muted ? "m" : "-") + x.token;
+        NSUserDefaults* ud0 = [NSUserDefaults standardUserDefaults]; for (auto& x : snap) { NSString* v = [ud0 stringForKey:[NSString stringWithFormat:@"StripName.%s", x.token.empty() ? x.peer.c_str() : x.token.c_str()]]; if (v) sig += std::string("#") + v.UTF8String; }
+        const bool changed = sig != stripSig_; if (changed) { stripSig_ = sig; [self rebuildStrips:snap selected:cs]; preTick_ = 0; }
+        for (size_t k = 0; k < snap.size() && k < stripStats_.count; ++k) stripStats_[k].stringValue = [NSString stringWithFormat:@"load %.0f %%   gaps %llu", snap[k].load * 100.0, (unsigned long long)snap[k].gaps];
+        if (preTick_ % 8 == 0 || preTick_ == -1)
+        {
+            if (cs >= 0 && cs < (NSInteger)ids_.size()) { auto pv = server_->sessionPresets(ids_[(size_t)cs]); if (pv.names != preNames_ || pv.current != preCur_) { preNames_ = pv.names; preCur_ = pv.current; [preTable_ reloadData]; if (preCur_ >= 0) [preTable_ scrollRowToVisible:preCur_]; } }
+            else if (!preNames_.empty()) { preNames_.clear(); preCur_ = -1; [preTable_ reloadData]; }
+        }
+        preTick_ = preTick_ < 0 ? preTick_ + 1 : (preTick_ + 1) % 8;
+    }
     if (![sessionLbl_.stringValue isEqualToString:s]) sessionLbl_.stringValue = s;
     chip_.stringValue = snap.empty() ? @"WAITING FOR AN MPC" : (wired ? @"USB LINK  -  LOW LATENCY" : @"WI-FI  -  PLUG THE USB-C CABLE");
     chip_.textColor = snap.empty() ? kDim : (wired ? kAccent : C(255, 106, 19));

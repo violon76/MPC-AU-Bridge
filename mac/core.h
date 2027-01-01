@@ -51,7 +51,7 @@ public:
 
 struct SlotInfo
 {
-    uint32_t session = 0; bool fx = false; std::string peer, au, auId, status; uint64_t chunks = 0, gaps = 0, late = 0; double avgRenderUs = 0, maxRenderUs = 0, load = 0;
+    uint32_t session = 0; bool fx = false; bool muted = false; std::string token; std::string peer, au, auId, status; uint64_t chunks = 0, gaps = 0, late = 0; double avgRenderUs = 0, maxRenderUs = 0, load = 0;
     double sampleRate = 0;
 };
 
@@ -75,6 +75,10 @@ public:
     void stop();
     std::vector<SlotInfo> snapshot();
     void showUI(uint32_t session);
+    struct PresetView { std::vector<std::string> names; int current = -1; };       // the session's presets as the MPC lists them (own presets first, marked "* ")
+    PresetView sessionPresets(uint32_t session);
+    void selectSessionPreset(uint32_t session, int index);
+    void setMuted(uint32_t session, bool muted);        // instrument: silence. effect: bypass (the input goes through unchanged)
     void loadOnSession(uint32_t session, const std::string& auId);      // asks the MPC plugin's session to load this instrument (runs on its own thread)
     bool saveUserPreset(uint32_t session, const std::string& name);          // saves the current state of the session's instrument under that name
     std::vector<std::string> userPresets(const std::string& auId);
