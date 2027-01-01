@@ -196,7 +196,7 @@ static std::string lower(std::string s) { for (auto& c : s) c = (char)tolower((u
 }
 - (void)selectStrip:(NSClickGestureRecognizer*)g
 {
-    const NSInteger k = g.view.tag; if (k < 0 || k >= pick_.numberOfItems) return;
+    const NSInteger k = g.view.identifier.integerValue; if (k < 0 || k >= pick_.numberOfItems) return;
     [pick_ selectItemAtIndex:k]; stripSig_.clear(); preTick_ = 0; [self tick:nil];
 }
 - (void)muteToggled:(NSButton*)b
@@ -218,8 +218,8 @@ static std::string lower(std::string s) { for (auto& c : s) c = (char)tolower((u
     {
         const SlotInfo& x0 = snap[i]; NSColor* col = x0.fx ? C(255, 200, 60) : kAccent; const BOOL on = (NSInteger)i == sel;
         NSView* st = [[NSView alloc] initWithFrame:NSMakeRect(x, 0, sw, 66)]; st.wantsLayer = YES; st.layer.backgroundColor = C(30, 34, 44).CGColor; st.layer.cornerRadius = 8;
-        st.layer.borderWidth = on ? 2 : 1; st.layer.borderColor = (on ? col : C(52, 58, 72)).CGColor; st.tag = (NSInteger)i;
-        NSClickGestureRecognizer* g = [[NSClickGestureRecognizer alloc] initWithTarget:self action:@selector(selectStrip:)]; g.delaysPrimaryMouseButtonAction = NO; [st addGestureRecognizer:g];
+        st.layer.borderWidth = on ? 2 : 1; st.layer.borderColor = (on ? col : C(52, 58, 72)).CGColor; st.identifier = [NSString stringWithFormat:@"%lu", (unsigned long)i];
+        NSClickGestureRecognizer* g = [[NSClickGestureRecognizer alloc] initWithTarget:self action:@selector(selectStrip:)]; [st addGestureRecognizer:g];
         NSTextField* badge = [self label:x0.fx ? @"FX" : @"INSTR" frame:NSMakeRect(10, 44, 46, 16) size:10 color:col bold:YES]; [st addSubview:badge];
         NSString* key = [NSString stringWithFormat:@"StripName.%s", x0.token.empty() ? x0.peer.c_str() : x0.token.c_str()];
         NSString* nm = [ud stringForKey:key];
