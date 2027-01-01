@@ -21,7 +21,7 @@ if FX: NAMES += ["Mix"]
 K0 = NAMES.index("Knob 1")
 def P(n): return NAMES.index(n)
 
-ACC = TQ
+ACC = YE if FX else TQ      # FX version: yellow instead of turquoise, to tell it from the instrument
 LBL = [("LINK", ""), ("EFFECT" if FX else "INSTRUMENT", ""), ("ROUND TRIP ms  avg / p95 / p99 / max", ""), ("ARRIVAL MARGIN ms  min / avg", ""), ("DROPOUTS  events / chunks", ""),
        ("PACKETS per second", ""), ("MAC RENDER us  avg / max", ""), ("KEY TO SOUND (estimate)", ""), ("ADVICE", ""), ("SESSION", "")]
 
