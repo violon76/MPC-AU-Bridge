@@ -1,7 +1,7 @@
 {
   "name": "AU Bridge FX",
   "manufacturer": "Rafi",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "sdk-version": "1.2",
   "format": "vst2",
   "kind": "effect",
@@ -11,9 +11,14 @@
   "category": "Effect",
   "shortName": "AUBFX",
   "knobs": [
-    { "parameter": 0, "label": "Mix" },
-    { "parameter": 1, "label": "Output" },
-    { "parameter": 2, "label": "Buffer" }
+    {
+      "parameter": 0,
+      "label": "Output"
+    },
+    {
+      "parameter": 1,
+      "label": "Buffer"
+    }
   ],
   "shiftKnobs": [],
   "file32": "VST/au-bridge-fx-arm32.so",

@@ -10,17 +10,19 @@ import skinlib as L
 from skinlib import *      # helpers, palette, Skin base class
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+FX = os.environ.get("AUB_FX") == "1"      # effect version: Mix parameter, no Report Latency on the LINK page
 K0 = None
 NAMES = ["Output", "Buffer", "Report Latency", "Auto Refresh", "Selected Row", "Load", "Page Up", "Page Down", "Rescan", "Unload", "Open on Mac"]
 NAMES += ["AU Row %d" % i for i in range(1, 9)] + ["Preset %d" % i for i in range(1, 9)]
 NAMES += ["Preset Page Up", "Preset Page Down", "Prev Preset", "Next Preset", "Sync From Mac", "Current Preset Row", "Status", "Loaded", "Preset"]
 NAMES += ["Diag %d" % i for i in range(1, 11)] + ["Refresh", "Reset Stats"] + ["Knob %d" % i for i in range(1, 65)]
 NAMES += ["Cursor", "Preset Cursor", "QL Selection", "QL Preset Selection", "Favs Only", "Preset Favs Only"] + ["Star %d" % i for i in range(1, 9)] + ["Pstar %d" % i for i in range(1, 9)] + ["Selection Info", "Preset Selection Info", "Link Banner", "Test A", "Test B", "Test C", "Test D", "Wheel Info"] + ["Key %s" % c for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"] + ["Key %d" % i for i in range(10)] + ["Key Space", "Key Delete", "Key Clear", "Search For", "Sort", "Preset Sort", "Search Info", "Preset Search Info", "Keys Info", "Save Preset", "Keys Open", "Open Search Inst", "Open Search Pre", "Open Name", "Keys Done"]
+if FX: NAMES += ["Mix"]
 K0 = NAMES.index("Knob 1")
 def P(n): return NAMES.index(n)
 
 ACC = TQ
-LBL = [("LINK", ""), ("INSTRUMENT", ""), ("ROUND TRIP ms  avg / p95 / p99 / max", ""), ("ARRIVAL MARGIN ms  min / avg", ""), ("DROPOUTS  events / chunks", ""),
+LBL = [("LINK", ""), ("EFFECT" if FX else "INSTRUMENT", ""), ("ROUND TRIP ms  avg / p95 / p99 / max", ""), ("ARRIVAL MARGIN ms  min / avg", ""), ("DROPOUTS  events / chunks", ""),
        ("PACKETS per second", ""), ("MAC RENDER us  avg / max", ""), ("KEY TO SOUND (estimate)", ""), ("ADVICE", ""), ("SESSION", "")]
 
 
@@ -221,7 +223,7 @@ def build(out):
     def d_link(d):
         rr(d, [23, 8, 1257, 62], 4, fill=PN, outline=BD); text(d, (40, 35), "BUFFER", 16, LB, "lm", spacing=2)
         rr(d, [23, 70, 1257, 124], 4, fill=PN, outline=BD); text(d, (40, 97), "OUTPUT", 16, LB, "lm", spacing=2)
-        text(d, (760, 97), "REPORT LATENCY", 13, LB, "lm", spacing=1.2)
+        text(d, (740, 97), "MIX" if FX else "REPORT LATENCY", 16 if FX else 13, LB, "lm", spacing=2 if FX else 1.2)
         for i in range(10):
             y = 134 + i * 42
             rr(d, [23, y, 1257, y + 38], 3, fill=PN, outline=BD)
@@ -234,18 +236,25 @@ def build(out):
     E += [label("Value", P("Output"), (160, 72, 110, 50), 26, hexa(TX), "right verticallyCentred"),
           entry("slider", "Slider", {"version": 2, "sliderType": "ColourBar", "direction": "Horizontal", "backgroundColour": "ff12141a", "outlineColour": "ff46506a", "valueColour": hexa(OR), "isBipolar": False, "handleName": "Data"},
                 (285, 80, 430, 36), P("Output"), focus="Yes")]
-    for i, t in enumerate(["OFF", "ON"]):
-        S.img("lat_%d_on.png" % i, chip(t, True, 70, 40, ACC, 16)); S.img("lat_%d_off.png" % i, chip(t, False, 70, 40, ACC, 16))
-        E.append(button(P("Report Latency"), "lat_%d_on.png" % i, "lat_%d_off.png" % i, (900 + i * 76, 77, 70, 40), i, 2))
-    S.img("auto_on.png", chip("AUTO REFRESH", True, 150, 40, ACC, 14)); S.img("auto_off.png", chip("AUTO REFRESH", False, 150, 40, ACC, 14))
-    E.append(button(P("Auto Refresh"), "auto_on.png", "auto_off.png", (1070, 77, 150, 40)))
+    if FX:
+        E += [label("Value", P("Mix"), (800, 72, 100, 50), 26, hexa(TX), "right verticallyCentred"),
+              entry("slider", "Slider", {"version": 2, "sliderType": "ColourBar", "direction": "Horizontal", "backgroundColour": "ff12141a", "outlineColour": "ff46506a", "valueColour": hexa(VI), "isBipolar": False, "handleName": "Data"},
+                    (915, 80, 325, 36), P("Mix"), focus="Yes")]
+        S.img("auto_on.png", chip("AUTO REFRESH", True, 150, 48, ACC, 14)); S.img("auto_off.png", chip("AUTO REFRESH", False, 150, 48, ACC, 14))
+        E.append(button(P("Auto Refresh"), "auto_on.png", "auto_off.png", (387, 568, 150, 48)))
+    else:
+        for i, t in enumerate(["OFF", "ON"]):
+            S.img("lat_%d_on.png" % i, chip(t, True, 70, 40, ACC, 16)); S.img("lat_%d_off.png" % i, chip(t, False, 70, 40, ACC, 16))
+            E.append(button(P("Report Latency"), "lat_%d_on.png" % i, "lat_%d_off.png" % i, (900 + i * 76, 77, 70, 40), i, 2))
+        S.img("auto_on.png", chip("AUTO REFRESH", True, 150, 40, ACC, 14)); S.img("auto_off.png", chip("AUTO REFRESH", False, 150, 40, ACC, 14))
+        E.append(button(P("Auto Refresh"), "auto_on.png", "auto_off.png", (1070, 77, 150, 40)))
     for i in range(10):
         y = 134 + i * 42
         E += [label("Name", P("Diag %d" % (i + 1)), (460, y, 400, 38), 22, hexa(TX), "left verticallyCentred"), label("Value", P("Diag %d" % (i + 1)), (870, y, 380, 38), 19, hexa(DM), "left verticallyCentred", False)]
     for nm, t, x in [("Refresh", "REFRESH", 23), ("Reset Stats", "RESET STATS", 205)]:
         S.img("btn_%s_on.png" % nm.replace(" ", ""), chip(t, True, 170, 48, GY, 18)); S.img("btn_%s_off.png" % nm.replace(" ", ""), chip(t, False, 170, 48, GY, 18))
         E.append(button(P(nm), "btn_%s_on.png" % nm.replace(" ", ""), "btn_%s_off.png" % nm.replace(" ", ""), (x, 568, 170, 48)))
-    S.tab("LINK", 3, 0, "bg_link.png", E, {13: P("Output")}, [], "Column")
+    S.tab("LINK", 3, 0, "bg_link.png", E, ({13: P("Output"), 14: P("Mix")} if FX else {13: P("Output")}), [], "Column")
 
     S.write()
 
