@@ -232,7 +232,7 @@ public:
                 dispatch_async(dispatch_get_main_queue(), ^{
                     if (!vc) { NSAlert* a = [[NSAlert alloc] init]; a.messageText = @"This audio unit has no window of its own."; [a runModal]; return; }
                     // Some JUCE audio units crash when their view controller is destroyed (shutdownJuce_GUI): keep it alive for the life of the app.
-                    if ([[NSUserDefaults standardUserDefaults] boolForKey:@"KeepViewControllers"]) { static NSMutableArray* keep = [NSMutableArray array]; [keep addObject:vc]; }
+                    if (![[NSUserDefaults standardUserDefaults] objectForKey:@"KeepViewControllers"] || [[NSUserDefaults standardUserDefaults] boolForKey:@"KeepViewControllers"]) { static NSMutableArray* keep = [NSMutableArray array]; [keep addObject:vc]; }      // on by default (defaults write ... KeepViewControllers -bool NO to turn off)
                     // window size: user default WindowZoom (0 = fit the screen, else a factor such as 0.75); best effort, some audio units lay their view out again themselves
                     {
                         NSView* view = vc.view; NSSize sz = view.frame.size; if (sz.width < 50 || sz.height < 50) sz = vc.preferredContentSize;
